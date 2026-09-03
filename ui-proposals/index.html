@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>规划工具 · UI 方案预览（第二轮）</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", sans-serif;
+    background: #f2f3f5; color: #1f2430; min-height: 100vh;
+    padding: 52px 24px 70px;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; }
+  .head { text-align: center; margin-bottom: 40px; }
+  .head .round { font-size: 11px; letter-spacing: 3px; color: #2563eb; font-weight: 700; margin-bottom: 8px; }
+  .head h1 { font-size: 28px; letter-spacing: 1px; }
+  .head p { color: #6b7280; margin-top: 10px; font-size: 14px; line-height: 1.7; }
+
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
+  .card {
+    background: #fff; border: 1px solid #e4e6ea; border-radius: 18px; overflow: hidden;
+    text-decoration: none; color: inherit; display: flex; flex-direction: column;
+    transition: transform .18s ease, box-shadow .18s ease;
+  }
+  .card:hover { transform: translateY(-4px); box-shadow: 0 14px 34px rgba(31,36,48,.12); }
+
+  .preview { height: 180px; position: relative; overflow: hidden; }
+  .pv-label {
+    position: absolute; top: 10px; left: 14px; font-size: 11px; font-weight: 700;
+    letter-spacing: 1px; color: rgba(128,128,128,.7); z-index: 2;
+  }
+
+  /* 方案四缩略 */
+  .pv4 { background: #f3f5f9; }
+  .pv4 .mm { position: absolute; left: 8px; top: 24px; bottom: 10px; width: 17%; background: #fff; border: 1px solid #e4e8ef; border-radius: 6px; padding: 8px 6px; }
+  .pv4 .mm i { display: block; height: 7px; border-radius: 3px; background: #edf0f4; margin-bottom: 5px; }
+  .pv4 .mm i.cur { background: #e9f0fe; box-shadow: inset 0 0 0 1.5px #2563eb; }
+  .pv4 .mat { position: absolute; left: 29%; right: 27%; top: 24px; bottom: 10px; background: #fff; border: 1px solid #e4e8ef; border-radius: 6px; padding: 6px; display: flex; flex-direction: column; gap: 4px; }
+  .pv4 .mat i { flex: 1; background: #f3f5f9; border-radius: 3px; }
+  .pv4 .mat i.cur { background: #e9f0fe; border: 1px solid #2563eb; }
+  .pv4 .sd { position: absolute; right: 8px; top: 24px; bottom: 10px; width: 16%; background: #fff; border: 1px solid #e4e8ef; border-radius: 6px; }
+
+  /* 方案五缩略 */
+  .pv5 { background: #f6f4ee; }
+  .pv5 .mm { position: absolute; left: 8px; top: 24px; bottom: 10px; width: 15%; background: #fffefa; border: 1px solid #e6e1d3; border-radius: 6px; padding: 8px 6px; }
+  .pv5 .mm i { display: block; height: 7px; border-radius: 3px; background: #efece2; margin-bottom: 5px; }
+  .pv5 .mm i.cur { background: #fbeee4; box-shadow: inset 0 0 0 1.5px #c2521e; }
+  .pv5 .mid { position: absolute; left: 27%; right: 25%; top: 24px; bottom: -10px; display: flex; flex-direction: column; gap: 6px; }
+  .pv5 .ln { height: 16px; background: #fffefa; border: 1px solid #e6e1d3; border-radius: 5px; }
+  .pv5 .big { flex: 1; background: #fffefa; border: 2px solid #c2521e; border-radius: 8px; min-height: 60px; }
+  .pv5 .sd { position: absolute; right: 8px; top: 24px; bottom: 10px; width: 14%; background: #fffefa; border: 1px solid #e6e1d3; border-radius: 6px; }
+
+  /* 方案六缩略 */
+  .pv6 { background: #f2f6f3; }
+  .pv6 .mm { position: absolute; left: 8px; top: 24px; bottom: 10px; width: 18%; background: #fff; border: 1px solid #e0e8e2; border-radius: 6px; padding: 7px 6px; display: grid; grid-template-columns: repeat(7,1fr); gap: 2px; align-content: start; }
+  .pv6 .mm i { height: 6px; border-radius: 2px; background: #edf2ee; }
+  .pv6 .mm i.cur { background: #0e9f6e; }
+  .pv6 .mat { position: absolute; left: 30%; right: 26%; top: 24px; bottom: 10px; background: #fff; border: 1px solid #e0e8e2; border-radius: 6px; padding: 6px; display: flex; flex-direction: column; gap: 4px; }
+  .pv6 .mat .mh { height: 10px; background: #e3f4ec; border-radius: 3px; }
+  .pv6 .mat i { flex: 1; background: #f4f8f5; border-radius: 3px; }
+  .pv6 .mat i.cur { background: #e3f4ec; box-shadow: inset 2px 0 0 #0e9f6e; }
+  .pv6 .sd { position: absolute; right: 8px; top: 24px; bottom: 10px; width: 15%; background: #fff; border: 1px solid #e0e8e2; border-radius: 6px; }
+
+  .card-body { padding: 18px 20px 20px; }
+  .card-body h2 { font-size: 17px; margin-bottom: 6px; }
+  .card-body .phil { font-size: 12.8px; color: #6b7280; line-height: 1.6; margin-bottom: 12px; }
+  .card-body ul { list-style: none; margin-bottom: 14px; }
+  .card-body li { font-size: 12.5px; color: #4b5563; padding: 3px 0 3px 18px; position: relative; line-height: 1.5; }
+  .card-body li::before { content: "—"; position: absolute; left: 0; color: #c3c8d1; }
+  .go { font-size: 13px; font-weight: 600; }
+  .g4 { color: #2563eb; } .g5 { color: #c2521e; } .g6 { color: #0e9f6e; }
+
+  .archive { text-align: center; margin-top: 38px; color: #9ca3af; font-size: 12.5px; }
+  .archive a { color: #6b7280; margin: 0 6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <div class="round">第二轮 · 基于方案二改进</div>
+    <h1>浅色 · 周计划为主角 · 带年度周导航</h1>
+    <p>三套都改为浅色；周目标占据视觉中心，每日「最重要的事」收敛为一行小字，历史记录淡化；<br>左侧均有可连续滚动的月份/周缩略导航，高亮当前月与本周。</p>
+  </div>
+
+  <div class="cards">
+    <a class="card" href="proposal-4.html">
+      <div class="preview pv4">
+        <span class="pv-label">四</span>
+        <div class="mm"><i></i><i></i><i></i><i class="cur"></i><i></i><i></i><i></i><i></i></div>
+        <div class="mat"><i></i><i class="cur"></i><i></i><i></i></div>
+        <div class="sd"></div>
+      </div>
+      <div class="card-body">
+        <h2>方案四 · 浅色驾驶舱</h2>
+        <div class="phil">原方案二的直接浅色版：一屏看全四周矩阵，周目标列最宽最显眼，历史 MIT 缩成小灰字。</div>
+        <ul>
+          <li>左：年度周导航（按月分组，滚动）</li>
+          <li>中：四周矩阵，目标列占 C 位</li>
+          <li>右：本周待办 + 长期清单双面板</li>
+        </ul>
+        <span class="go g4">查看方案四 →</span>
+      </div>
+    </a>
+
+    <a class="card" href="proposal-5.html">
+      <div class="preview pv5">
+        <span class="pv-label">五</span>
+        <div class="mm"><i></i><i></i><i class="cur"></i><i></i><i></i><i></i><i></i></div>
+        <div class="mid"><div class="ln"></div><div class="ln"></div><div class="big"></div><div class="ln"></div><div class="ln"></div></div>
+        <div class="sd"></div>
+      </div>
+      <div class="card-body">
+        <h2>方案五 · 周焦点</h2>
+        <div class="phil">本周是唯一展开的大卡片；过去的周折叠成一行摘要，未来的周只列目标。干扰最少。</div>
+        <ul>
+          <li>本周大卡：左目标清单 + 右七日 MIT</li>
+          <li>过去周一键展开，平时只占一行</li>
+          <li>右栏：目标进度 + 两类待办</li>
+        </ul>
+        <span class="go g5">查看方案五 →</span>
+      </div>
+    </a>
+
+    <a class="card" href="proposal-6.html">
+      <div class="preview pv6">
+        <span class="pv-label">六</span>
+        <div class="mm"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="cur"></i><i></i><i></i><i></i><i></i></div>
+        <div class="mat"><div class="mh"></div><i class="cur"></i><i></i><div class="mh"></div><i></i></div>
+        <div class="sd"></div>
+      </div>
+      <div class="card-body">
+        <h2>方案六 · 月份分组周表</h2>
+        <div class="phil">周表按「八月 / 九月 / 十月」分组连续滚动，月份感最强；左侧是真正的迷你月历。</div>
+        <ul>
+          <li>左：迷你月历，点任意周跳转</li>
+          <li>中：按月分组的周表，月份标题吸顶</li>
+          <li>顶部：目标胶囊条，不占高度</li>
+        </ul>
+        <span class="go g6">查看方案六 →</span>
+      </div>
+    </a>
+  </div>
+
+  <div class="archive">
+    第一轮存档：<a href="proposal-1.html">方案一 · 纵向周流</a> · <a href="proposal-2.html">方案二 · 深色驾驶舱</a> · <a href="proposal-3.html">方案三 · 杂志周卡</a>
+  </div>
+</div>
+</body>
+</html>

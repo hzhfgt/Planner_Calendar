@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>方案二 · 驾驶舱 — PLAN.OS</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --panel: #161c26;
+    --panel-2: #1c2431;
+    --line: #28303d;
+    --ink: #e6e9ef;
+    --ink-2: #98a2b3;
+    --ink-3: #5d6b7f;
+    --accent: #34d399;
+    --accent-dim: rgba(52,211,153,.14);
+    --amber: #fbbf24;
+    --amber-dim: rgba(251,191,36,.12);
+    --violet: #a78bfa;
+    --blue: #60a5fa;
+    --rose: #fb7185;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", sans-serif;
+    background: var(--bg); color: var(--ink); font-size: 13px;
+    height: 100vh; overflow: hidden;
+  }
+  .mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+
+  /* ---------- 顶栏 ---------- */
+  .topbar {
+    height: 52px; display: flex; align-items: center; gap: 20px;
+    padding: 0 22px; border-bottom: 1px solid var(--line); background: var(--panel);
+  }
+  .logo { font-weight: 800; letter-spacing: 2px; font-size: 15px; }
+  .logo span { color: var(--accent); }
+  .topbar .date { color: var(--ink-2); font-size: 12.5px; }
+  .topbar .date b { color: var(--amber); font-weight: 600; }
+  .topnav { margin-left: auto; display: flex; gap: 4px; }
+  .topnav a {
+    color: var(--ink-3); text-decoration: none; font-size: 12.5px;
+    padding: 6px 12px; border-radius: 7px;
+  }
+  .topnav a.on { color: var(--accent); background: var(--accent-dim); }
+
+  .dash { display: flex; flex-direction: column; height: calc(100vh - 52px); padding: 16px 22px 20px; gap: 14px; }
+
+  /* ---------- 目标行 ---------- */
+  .goals-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  .goal {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+    padding: 13px 16px; display: flex; gap: 13px; align-items: center;
+  }
+  .ring { width: 46px; height: 46px; flex: none; position: relative; }
+  .ring svg { transform: rotate(-90deg); }
+  .ring .pct {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700;
+  }
+  .goal h3 { font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+  .goal .sub { font-size: 11.5px; color: var(--ink-3); }
+
+  /* ---------- 主区 ---------- */
+  .main { display: grid; grid-template-columns: minmax(0,1fr) 300px; gap: 14px; flex: 1; min-height: 0; }
+
+  /* 周矩阵 */
+  .matrix {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .matrix-head {
+    display: grid; grid-template-columns: 190px repeat(7, 1fr);
+    border-bottom: 1px solid var(--line); background: var(--panel-2);
+  }
+  .matrix-head div { padding: 9px 10px; font-size: 11px; color: var(--ink-3); text-align: center; }
+  .matrix-head div:first-child { text-align: left; padding-left: 16px; }
+
+  .wrow {
+    display: grid; grid-template-columns: 190px repeat(7, 1fr);
+    flex: 1; border-bottom: 1px solid var(--line); min-height: 0;
+  }
+  .wrow:last-child { border-bottom: none; }
+  .wrow.past { opacity: .45; }
+  .wrow.now { background: rgba(52,211,153,.045); }
+
+  .wcell {
+    border-right: 1px solid var(--line); padding: 9px 12px;
+    display: flex; flex-direction: column; gap: 5px; overflow: hidden;
+  }
+  .wlabel { background: var(--panel-2); padding: 10px 14px; justify-content: flex-start; gap: 6px; }
+  .wlabel .wn { font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 7px; }
+  .wlabel .wr { font-size: 10.5px; color: var(--ink-3); }
+  .now-tag { font-size: 9.5px; background: var(--accent); color: #06281c; font-weight: 700; border-radius: 4px; padding: 1px 6px; }
+  .wgoal-line { font-size: 11px; color: var(--ink-2); line-height: 1.5; display: flex; gap: 5px; align-items: baseline; }
+  .wgoal-line i { width: 9px; height: 9px; border: 1.5px solid var(--ink-3); border-radius: 3px; flex: none; transform: translateY(1px); font-style: normal; }
+  .wgoal-line.done { color: var(--ink-3); text-decoration: line-through; }
+  .wgoal-line.done i { background: var(--accent); border-color: var(--accent); }
+
+  .dcell { padding: 7px 8px; gap: 4px; }
+  .dcell .dh { display: flex; align-items: baseline; justify-content: space-between; }
+  .dcell .dn { font-size: 12px; font-weight: 600; color: var(--ink-2); }
+  .dcell .cnt { font-size: 9.5px; color: var(--ink-3); }
+  .dcell.today { background: var(--amber-dim); box-shadow: inset 0 0 0 1.5px var(--amber); border-radius: 0; }
+  .dcell.today .dn { color: var(--amber); }
+  .dmit {
+    font-size: 10.8px; line-height: 1.4; color: var(--ink);
+    border-left: 2px solid var(--amber); padding-left: 6px;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .dmit.none { color: var(--ink-3); border-left-color: var(--line); }
+  .ddots { margin-top: auto; display: flex; gap: 3px; }
+  .ddots i { width: 5px; height: 5px; border-radius: 50%; background: var(--blue); font-style: normal; }
+  .ddots i.g { background: var(--ink-3); }
+
+  /* 右侧待办 */
+  .side {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .tabs { display: flex; border-bottom: 1px solid var(--line); background: var(--panel-2); }
+  .tabs button {
+    flex: 1; background: none; border: none; color: var(--ink-3); font-size: 12.5px;
+    padding: 11px 0; cursor: pointer; border-bottom: 2px solid transparent; font-family: inherit;
+  }
+  .tabs button.on { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+  .todo-list { flex: 1; overflow-y: auto; padding: 10px 12px; }
+  .titem {
+    display: flex; gap: 9px; align-items: flex-start; padding: 8px 8px;
+    border-radius: 8px; font-size: 12.5px; line-height: 1.5;
+  }
+  .titem:hover { background: var(--panel-2); }
+  .titem i {
+    width: 14px; height: 14px; margin-top: 2px; flex: none;
+    border: 1.5px solid var(--ink-3); border-radius: 5px;
+    display: inline-flex; align-items: center; justify-content: center; font-style: normal; font-size: 9px; color: #06281c;
+  }
+  .titem.done { color: var(--ink-3); text-decoration: line-through; }
+  .titem.done i { background: var(--accent); border-color: var(--accent); }
+  .titem .due { font-size: 10px; color: var(--amber); background: var(--amber-dim); border-radius: 4px; padding: 0 5px; white-space: nowrap; }
+  .titem .promote { margin-left: auto; font-size: 10px; color: var(--violet); white-space: nowrap; opacity: 0; }
+  .titem:hover .promote { opacity: 1; }
+  .side-add {
+    border-top: 1px solid var(--line); padding: 10px 12px;
+  }
+  .side-add input {
+    width: 100%; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px;
+    color: var(--ink); padding: 8px 10px; font-size: 12.5px; outline: none; font-family: inherit;
+  }
+  .side-add input:focus { border-color: var(--accent); }
+
+  .stat-strip { display: flex; gap: 18px; padding: 8px 14px; border-top: 1px solid var(--line); background: var(--panel-2); font-size: 11px; color: var(--ink-3); }
+  .stat-strip b { color: var(--accent); font-weight: 600; }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="logo">PLAN<span>.OS</span></div>
+  <div class="date">2026年9月3日 <b>周四</b> · W36 · 下半年第 10 周</div>
+  <nav class="topnav">
+    <a href="#" class="on">驾驶舱</a>
+    <a href="#">目标</a>
+    <a href="#">复盘</a>
+  </nav>
+</header>
+
+<div class="dash">
+
+  <!-- 长期目标行 -->
+  <section class="goals-row">
+    <div class="goal">
+      <div class="ring">
+        <svg width="46" height="46"><circle cx="23" cy="23" r="19" fill="none" stroke="#28303d" stroke-width="4"/><circle cx="23" cy="23" r="19" fill="none" stroke="#34d399" stroke-width="4" stroke-dasharray="119.4" stroke-dashoffset="45.4" stroke-linecap="round"/></svg>
+        <div class="pct mono">62%</div>
+      </div>
+      <div><h3>Planner MVP 上线</h3><div class="sub">里程碑 5/8 · 目标 11月</div></div>
+    </div>
+    <div class="goal">
+      <div class="ring">
+        <svg width="46" height="46"><circle cx="23" cy="23" r="19" fill="none" stroke="#28303d" stroke-width="4"/><circle cx="23" cy="23" r="19" fill="none" stroke="#60a5fa" stroke-width="4" stroke-dasharray="119.4" stroke-dashoffset="65.7" stroke-linecap="round"/></svg>
+        <div class="pct mono">45%</div>
+      </div>
+      <div><h3>体脂降到 18%</h3><div class="sub">当前 20.1% · 每周 -0.15%</div></div>
+    </div>
+    <div class="goal">
+      <div class="ring">
+        <svg width="46" height="46"><circle cx="23" cy="23" r="19" fill="none" stroke="#28303d" stroke-width="4"/><circle cx="23" cy="23" r="19" fill="none" stroke="#a78bfa" stroke-width="4" stroke-dasharray="119.4" stroke-dashoffset="40.6" stroke-linecap="round"/></svg>
+        <div class="pct mono">4/6</div>
+      </div>
+      <div><h3>读完 6 本书</h3><div class="sub">在读《人类简史》→ 已写评</div></div>
+    </div>
+    <div class="goal">
+      <div class="ring">
+        <svg width="46" height="46"><circle cx="23" cy="23" r="19" fill="none" stroke="#28303d" stroke-width="4"/><circle cx="23" cy="23" r="19" fill="none" stroke="#fb7185" stroke-width="4" stroke-dasharray="119.4" stroke-dashoffset="95.5" stroke-linecap="round"/></svg>
+        <div class="pct mono">20%</div>
+      </div>
+      <div><h3>西班牙语 A1</h3><div class="sub">第 3/12 单元 · 落后计划</div></div>
+    </div>
+  </section>
+
+  <div class="main">
+    <!-- 周矩阵：一屏 4 周 -->
+    <section class="matrix">
+      <div class="matrix-head">
+        <div>周 / 目标</div><div>一</div><div>二</div><div>三</div><div>四</div><div>五</div><div>六</div><div>日</div>
+      </div>
+
+      <!-- W35 -->
+      <div class="wrow past">
+        <div class="wcell wlabel">
+          <div class="wn mono">W35</div><div class="wr">8/24 – 8/30</div>
+          <div class="wgoal-line done"><i></i>支付模块开发</div>
+          <div class="wgoal-line done"><i></i>跑步 3 次</div>
+          <div class="wgoal-line done"><i></i>读完《人类简史》</div>
+        </div>
+        <div class="wcell dcell"><div class="dh"><span class="dn mono">24</span></div><div class="dmit">支付接口联调</div></div>
+        <div class="wcell dcell"><div class="dh"><span class="dn mono">25</span></div><div class="dmit">晨跑 5km</div></div>
+        <div class="wcell dcell"><div class="dh"><span class="dn mono">26</span></div><div class="dmit">写接口文档</div></div>
+        <div class="wcell dcell"><div class="dh"><span class="dn mono">27</span></div><div class="dmit">修回调 bug</div></div>
+        <div class="wcell dcell"><div class="dh"><span class="dn mono">28</span></div><div class="dmit">晨跑 5km</div></div>
+        <div class="wcell dcell"><div class="dh"><span class="dn mono">29</span></div><div class="dmit">读完第 8 章</div></div>
+        <div class="wcell dcell"><div class="dh"><span class="dn mono">30</span></div><div class="dmit">周复盘</div></div>
+      </div>
+
+      <!-- W36 本周 -->
+      <div class="wrow now">
+        <div class="wcell wlabel">
+          <div class="wn mono">W36 <span class="now-tag">NOW</span></div><div class="wr">8/31 – 9/6</div>
+          <div class="wgoal-line done"><i></i>支付联调收尾</div>
+          <div class="wgoal-line"><i></i>跑步 3 次 · 1/3</div>
+          <div class="wgoal-line"><i></i>写书评</div>
+        </div>
+        <div class="wcell dcell"><div class="dh"><span class="dn mono">31</span></div><div class="dmit">联调环境部署</div></div>
+        <div class="wcell dcell"><div class="dh"><span class="dn mono">1</span></div><div class="dmit">晨跑 5km</div><div class="ddots"><i class="g"></i></div></div>
+        <div class="wcell dcell"><div class="dh"><span class="dn mono">2</span></div><div class="dmit">完成回调测试</div><div class="ddots"><i class="g"></i></div></div>
+        <div class="wcell dcell today"><div class="dh"><span class="dn mono">3</span><span class="cnt">今日</span></div><div class="dmit">敲定支付上线方案</div><div class="ddots"><i></i></div></div>
+        <div class="wcell dcell"><div class="dh"><span class="dn mono">4</span></div><div class="dmit none">—</div></div>
+        <div class="wcell dcell"><div class="dh"><span class="dn mono">5</span></div><div class="dmit none">—</div></div>
+        <div class="wcell dcell"><div class="dh"><span class="dn mono">6</span></div><div class="dmit none">—</div><div class="ddots"><i></i></div></div>
+      </div>
+
+      <!-- W37 -->
+      <div class="wrow">
+        <div class="wcell wlabel">
+          <div class="wn mono">W37</div><div class="wr">9/7 – 9/13</div>
+          <div class="wgoal-line"><i></i>MVP 灰度发布</div>
+          <div class="wgoal-line"><i></i>力量训练 2 次</div>
+          <div class="wgoal-line"><i></i>西语第 4 单元</div>
+        </div>
+        <div class="wcell dcell"><div class="dh"><span class="dn mono">7</span></div><div class="dmit none">—</div></div>
+        <div class="wcell dcell"><div class="dh"><span class="dn mono">8</span></div><div class="dmit none">—</div></div>
+        <div class="wcell dcell"><div class="dh"><span class="dn mono">9</span></div><div class="dmit none">—</div></div>
+        <div class="wcell dcell"><div class="dh"><span class="dn mono">10</span></div><div class="dmit none">—</div></div>
+        <div class="wcell dcell"><div class="dh"><span class="dn mono">11</span></div><div class="dmit none">—</div></div>
+        <div class="wcell dcell"><div class="dh"><span class="dn mono">12</span></div><div class="dmit none">—</div></div>
+        <div class="wcell dcell"><div class="dh"><span class="dn mono">13</span></div><div class="dmit none">—</div></div>
+      </div>
+
+      <!-- W38 -->
+      <div class="wrow">
+        <div class="wcell wlabel">
+          <div class="wn mono">W38</div><div class="wr">9/14 – 9/20</div>
+          <div class="wgoal-line"><i></i>收集灰度反馈并迭代</div>
+        </div>
+        <div class="wcell dcell"><div class="dh"><span class="dn mono">14</span></div><div class="dmit none">—</div></div>
+        <div class="wcell dcell"><div class="dh"><span class="dn mono">15</span></div><div class="dmit none">—</div></div>
+        <div class="wcell dcell"><div class="dh"><span class="dn mono">16</span></div><div class="dmit none">—</div></div>
+        <div class="wcell dcell"><div class="dh"><span class="dn mono">17</span></div><div class="dmit none">—</div></div>
+        <div class="wcell dcell"><div class="dh"><span class="dn mono">18</span></div><div class="dmit none">—</div></div>
+        <div class="wcell dcell"><div class="dh"><span class="dn mono">19</span></div><div class="dmit none">—</div></div>
+        <div class="wcell dcell"><div class="dh"><span class="dn mono">20</span></div><div class="dmit none">—</div></div>
+      </div>
+
+      <div class="stat-strip">
+        <span>本周目标完成 <b>1/3</b></span>
+        <span>MIT 连续记录 <b>11 天</b></span>
+        <span>待办清空率 <b>68%</b></span>
+        <span style="margin-left:auto">⇅ 滚动查看更多周</span>
+      </div>
+    </section>
+
+    <!-- 右侧待办 -->
+    <aside class="side">
+      <div class="tabs">
+        <button class="on" id="tab-week" onclick="sw('week')">⏱ 本周待办 · 3</button>
+        <button id="tab-long" onclick="sw('long')">🌱 长期清单 · 5</button>
+      </div>
+
+      <div class="todo-list" id="list-week">
+        <div class="titem done"><i>✓</i><span>给妈妈打电话</span></div>
+        <div class="titem done"><i>✓</i><span>交物业费</span></div>
+        <div class="titem"><i></i><span>预约牙医</span><span class="due">周五前</span></div>
+        <div class="titem"><i></i><span>还图书馆的书</span><span class="due">周日</span></div>
+        <div class="titem"><i></i><span>整理上周照片到相册</span></div>
+      </div>
+      <div class="todo-list" id="list-long" style="display:none">
+        <div class="titem"><i></i><span>整理 2024–2026 相册</span><span class="promote">↑ 提升为周目标</span></div>
+        <div class="titem"><i></i><span>学摄影基础（B 站收藏课）</span><span class="promote">↑ 提升为周目标</span></div>
+        <div class="titem"><i></i><span>换发护照</span><span class="promote">↑ 提升为周目标</span></div>
+        <div class="titem"><i></i><span>看《地球脉动 III》</span><span class="promote">↑ 提升为周目标</span></div>
+        <div class="titem"><i></i><span>研究日本红叶季行程</span><span class="promote">↑ 提升为周目标</span></div>
+      </div>
+
+      <div class="side-add"><input placeholder="＋ 快速记录，回车加入"></div>
+    </aside>
+  </div>
+</div>
+
+<script>
+  function sw(which) {
+    document.getElementById('tab-week').classList.toggle('on', which === 'week');
+    document.getElementById('tab-long').classList.toggle('on', which === 'long');
+    document.getElementById('list-week').style.display = which === 'week' ? '' : 'none';
+    document.getElementById('list-long').style.display = which === 'long' ? '' : 'none';
+  }
+</script>
+</body>
+</html>

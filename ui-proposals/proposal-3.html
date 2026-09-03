@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>方案三 · 杂志周卡 — 下半场</title>
+<style>
+  :root {
+    --bg: #f7f2e9;
+    --card: #fffdf8;
+    --ink: #2c2620;
+    --ink-2: #7a6f61;
+    --ink-3: #b0a696;
+    --line: #e7dfcf;
+    --accent: #c2521e;
+    --accent-soft: #fbe9dd;
+    --olive: #6b7c3f;
+    --olive-soft: #eef1e2;
+    --gold: #b98a1d;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", sans-serif;
+    background: var(--bg);
+    background-image: radial-gradient(rgba(44,38,32,.045) 1px, transparent 1px);
+    background-size: 22px 22px;
+    color: var(--ink); font-size: 14px;
+  }
+  .serif { font-family: Georgia, "Times New Roman", "Songti SC", "STSong", serif; }
+
+  /* ---------- 顶部 ---------- */
+  .hero { max-width: 1180px; margin: 0 auto; padding: 42px 32px 10px; }
+  .hero-eyebrow { font-size: 12px; letter-spacing: 4px; color: var(--accent); font-weight: 700; margin-bottom: 10px; }
+  .hero h1 { font-size: 40px; font-weight: 700; letter-spacing: 1px; }
+  .hero h1 em { font-style: normal; color: var(--accent); }
+  .hero-sub { color: var(--ink-2); margin-top: 8px; font-size: 14px; }
+  .hero-sub b { color: var(--ink); }
+
+  /* 目标里程碑轨 */
+  .track-wrap { max-width: 1180px; margin: 26px auto 0; padding: 0 32px; }
+  .track {
+    background: var(--card); border: 1px solid var(--line); border-radius: 18px;
+    padding: 22px 28px 26px; box-shadow: 0 2px 0 rgba(44,38,32,.05);
+  }
+  .track-title { font-size: 12px; letter-spacing: 3px; color: var(--ink-3); font-weight: 700; margin-bottom: 20px; display: flex; justify-content: space-between; }
+  .track-title a { color: var(--accent); text-decoration: none; letter-spacing: 0; }
+  .timeline { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
+  .timeline::before {
+    content: ""; position: absolute; top: 7px; left: 4%; right: 4%; height: 2px;
+    background: repeating-linear-gradient(90deg, var(--line) 0 8px, transparent 8px 14px);
+  }
+  .ms { position: relative; padding-top: 26px; }
+  .ms::before {
+    content: ""; position: absolute; top: 0; left: 0;
+    width: 16px; height: 16px; border-radius: 50%;
+    background: var(--card); border: 2.5px solid var(--ink-3);
+  }
+  .ms.on::before { border-color: var(--accent); background: var(--accent-soft); }
+  .ms.done::before { border-color: var(--olive); background: var(--olive); }
+  .ms .ms-date { font-size: 11px; color: var(--ink-3); margin-bottom: 3px; }
+  .ms .ms-name { font-size: 13.5px; font-weight: 600; line-height: 1.4; }
+  .ms.on .ms-name { color: var(--accent); }
+  .ms.done .ms-name { color: var(--ink-2); text-decoration: line-through; }
+  .ms .ms-goal { font-size: 11px; color: var(--ink-3); margin-top: 2px; }
+
+  /* ---------- 主体布局 ---------- */
+  .layout { max-width: 1180px; margin: 0 auto; padding: 30px 32px 70px; display: grid; grid-template-columns: minmax(0,1fr) 270px; gap: 26px; align-items: start; }
+
+  .section-head { display: flex; align-items: baseline; gap: 14px; margin-bottom: 18px; }
+  .section-head h2 { font-size: 24px; }
+  .section-head .en { font-size: 11px; letter-spacing: 3px; color: var(--ink-3); text-transform: uppercase; }
+  .section-head .nav-hint { margin-left: auto; font-size: 12px; color: var(--ink-3); }
+
+  .weeks { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+
+  .wcard {
+    background: var(--card); border: 1px solid var(--line); border-radius: 20px;
+    padding: 22px 24px; box-shadow: 0 2px 0 rgba(44,38,32,.05);
+    position: relative;
+  }
+  .wcard.past { opacity: .55; }
+  .wcard.now {
+    border: 1.5px solid var(--accent);
+    box-shadow: 0 10px 30px rgba(194,82,30,.12);
+  }
+  .wcard .corner {
+    position: absolute; top: 0; right: 0; background: var(--accent); color: #fff;
+    font-size: 11px; font-weight: 700; padding: 5px 14px; border-radius: 0 19px 0 14px; letter-spacing: 2px;
+  }
+  .wcard h3 { font-size: 26px; display: flex; align-items: baseline; gap: 10px; }
+  .wcard h3 .rng { font-size: 12.5px; font-family: -apple-system, "PingFang SC", sans-serif; color: var(--ink-3); font-weight: 400; }
+  .wcard .past-tag { font-size: 11px; color: var(--olive); margin-left: auto; font-family: -apple-system, "PingFang SC", sans-serif; }
+
+  .wgoals { margin: 14px 0 16px; padding: 12px 16px; background: var(--olive-soft); border-radius: 12px; }
+  .wgoals li {
+    list-style: none; font-size: 13px; padding: 4px 0; color: var(--ink);
+    display: flex; gap: 8px; align-items: baseline; line-height: 1.5;
+  }
+  .wgoals li::before { content: "◦"; color: var(--olive); font-weight: 700; }
+  .wgoals li.done { color: var(--ink-3); text-decoration: line-through; }
+  .wgoals li.done::before { content: "✓"; color: var(--olive); }
+
+  .dgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .d {
+    border: 1px solid var(--line); border-radius: 10px; padding: 7px 9px 8px;
+    min-height: 64px; background: #fffefb;
+  }
+  .d .dh { font-size: 10px; color: var(--ink-3); display: flex; justify-content: space-between; margin-bottom: 5px; }
+  .d .dh b { font-size: 12px; color: var(--ink-2); }
+  .d.today { background: var(--accent-soft); border-color: var(--accent); }
+  .d.today .dh, .d.today .dh b { color: var(--accent); }
+  .d .mit { font-size: 10.8px; line-height: 1.45; }
+  .d .mit::before { content: "★ "; color: var(--gold); }
+  .d .mit.none { color: var(--ink-3); }
+  .d .mit.none::before { content: "☆ "; color: var(--line); }
+  .d .tick { margin-top: 5px; font-size: 9.5px; color: var(--ink-3); }
+
+  /* ---------- 右侧：便签 ---------- */
+  .sticky-col { display: flex; flex-direction: column; gap: 20px; position: sticky; top: 20px; }
+  .sticky {
+    border-radius: 4px 18px 18px 18px; padding: 18px 20px 20px;
+    box-shadow: 0 4px 14px rgba(44,38,32,.10); position: relative;
+  }
+  .sticky::before {
+    content: ""; position: absolute; top: -9px; left: 50%; transform: translateX(-50%) rotate(-2deg);
+    width: 74px; height: 20px; background: rgba(44,38,32,.12); border-radius: 2px;
+  }
+  .sticky.s1 { background: #fdf3d7; transform: rotate(.6deg); }
+  .sticky.s2 { background: #e8f0e0; transform: rotate(-.5deg); }
+  .sticky h3 { font-size: 15px; margin-bottom: 4px; }
+  .sticky .s-sub { font-size: 11px; color: rgba(44,38,32,.55); margin-bottom: 12px; }
+  .sticky ul { display: flex; flex-direction: column; gap: 2px; }
+  .sticky li {
+    list-style: none; font-size: 13px; padding: 6px 4px; line-height: 1.5;
+    border-bottom: 1px dashed rgba(44,38,32,.15); display: flex; gap: 8px; align-items: baseline;
+  }
+  .sticky li:last-child { border-bottom: none; }
+  .sticky li i { font-style: normal; color: rgba(44,38,32,.4); font-size: 12px; }
+  .sticky li.done { color: rgba(44,38,32,.45); text-decoration: line-through; }
+  .sticky li .due { margin-left: auto; font-size: 10px; color: var(--accent); font-weight: 700; white-space: nowrap; }
+  .sticky .add-line { margin-top: 10px; font-size: 12px; color: rgba(44,38,32,.45); }
+</style>
+</head>
+<body>
+
+<!-- 顶部 -->
+<header class="hero">
+  <div class="hero-eyebrow">PLANNER · 2026</div>
+  <h1 class="serif">下半场<em>·</em>九月初</h1>
+  <div class="hero-sub">今天 <b>9月3日 周四</b> · 第 36 周 · 距 2027 年还有 17 周</div>
+</header>
+
+<!-- 长期目标里程碑轨 -->
+<div class="track-wrap">
+  <section class="track">
+    <div class="track-title"><span>半年目标 · 里程碑轨</span><a href="#">查看全部 4 个目标 →</a></div>
+    <div class="timeline">
+      <div class="ms done">
+        <div class="ms-date">8月 · 已完成</div>
+        <div class="ms-name serif">支付模块开发完成</div>
+        <div class="ms-goal">目标：Planner MVP 上线</div>
+      </div>
+      <div class="ms on">
+        <div class="ms-date">9月中 · 进行中</div>
+        <div class="ms-name serif">MVP 灰度发布</div>
+        <div class="ms-goal">目标：Planner MVP 上线 · 62%</div>
+      </div>
+      <div class="ms">
+        <div class="ms-date">11月</div>
+        <div class="ms-name serif">体脂 18% 达标</div>
+        <div class="ms-goal">目标：健康 · 当前 20.1%</div>
+      </div>
+      <div class="ms">
+        <div class="ms-date">12月</div>
+        <div class="ms-name serif">读完 6 本书 / 西语 A1</div>
+        <div class="ms-goal">目标：阅读 & 学习</div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="layout">
+  <!-- 周卡 -->
+  <main>
+    <div class="section-head">
+      <h2 class="serif">这几周</h2>
+      <span class="en">Recent Weeks</span>
+      <span class="nav-hint">← → 键翻看其他周</span>
+    </div>
+
+    <div class="weeks">
+      <!-- W35 -->
+      <article class="wcard past">
+        <h3 class="serif">第 35 周 <span class="rng">8.24 – 8.30</span><span class="past-tag">✓ 3/3 完成</span></h3>
+        <ul class="wgoals">
+          <li class="done">完成支付模块开发</li>
+          <li class="done">跑步 3 次</li>
+          <li class="done">读完《人类简史》</li>
+        </ul>
+        <div class="dgrid">
+          <div class="d"><div class="dh">一 <b>24</b></div><div class="mit">支付接口联调</div></div>
+          <div class="d"><div class="dh">二 <b>25</b></div><div class="mit">晨跑 5km</div></div>
+          <div class="d"><div class="dh">三 <b>26</b></div><div class="mit">写接口文档</div></div>
+          <div class="d"><div class="dh">四 <b>27</b></div><div class="mit">修回调 bug</div></div>
+          <div class="d"><div class="dh">五 <b>28</b></div><div class="mit">晨跑 5km</div></div>
+          <div class="d"><div class="dh">六 <b>29</b></div><div class="mit">读完第 8 章</div></div>
+          <div class="d"><div class="dh">日 <b>30</b></div><div class="mit">周复盘</div></div>
+        </div>
+      </article>
+
+      <!-- W36 本周 -->
+      <article class="wcard now">
+        <div class="corner">本周</div>
+        <h3 class="serif">第 36 周 <span class="rng">8.31 – 9.6</span></h3>
+        <ul class="wgoals">
+          <li class="done">支付模块联调收尾</li>
+          <li>跑步 3 次（已 1/3）</li>
+          <li>写《人类简史》书评</li>
+        </ul>
+        <div class="dgrid">
+          <div class="d"><div class="dh">一 <b>31</b></div><div class="mit">联调环境部署</div></div>
+          <div class="d"><div class="dh">二 <b>1</b></div><div class="mit">晨跑 5km</div><div class="tick">✓ 1 件待办</div></div>
+          <div class="d"><div class="dh">三 <b>2</b></div><div class="mit">完成回调测试</div><div class="tick">✓ 1 件待办</div></div>
+          <div class="d today"><div class="dh">四 <b>3</b></div><div class="mit">敲定支付上线方案</div><div class="tick">1 件待办</div></div>
+          <div class="d"><div class="dh">五 <b>4</b></div><div class="mit none">明早填</div></div>
+          <div class="d"><div class="dh">六 <b>5</b></div><div class="mit none">明早填</div></div>
+          <div class="d"><div class="dh">日 <b>6</b></div><div class="mit none">明早填</div><div class="tick">1 件待办</div></div>
+        </div>
+      </article>
+
+      <!-- W37 -->
+      <article class="wcard">
+        <h3 class="serif">第 37 周 <span class="rng">9.7 – 9.13</span></h3>
+        <ul class="wgoals">
+          <li>MVP 灰度发布</li>
+          <li>力量训练 2 次</li>
+          <li>西语第 4 单元</li>
+        </ul>
+        <div class="dgrid">
+          <div class="d"><div class="dh">一 <b>7</b></div><div class="mit none">—</div></div>
+          <div class="d"><div class="dh">二 <b>8</b></div><div class="mit none">—</div></div>
+          <div class="d"><div class="dh">三 <b>9</b></div><div class="mit none">—</div></div>
+          <div class="d"><div class="dh">四 <b>10</b></div><div class="mit none">—</div></div>
+          <div class="d"><div class="dh">五 <b>11</b></div><div class="mit none">—</div></div>
+          <div class="d"><div class="dh">六 <b>12</b></div><div class="mit none">—</div></div>
+          <div class="d"><div class="dh">日 <b>13</b></div><div class="mit none">—</div></div>
+        </div>
+      </article>
+
+      <!-- W38 -->
+      <article class="wcard">
+        <h3 class="serif">第 38 周 <span class="rng">9.14 – 9.20</span></h3>
+        <ul class="wgoals">
+          <li>收集灰度反馈并迭代</li>
+        </ul>
+        <div class="dgrid">
+          <div class="d"><div class="dh">一 <b>14</b></div><div class="mit none">—</div></div>
+          <div class="d"><div class="dh">二 <b>15</b></div><div class="mit none">—</div></div>
+          <div class="d"><div class="dh">三 <b>16</b></div><div class="mit none">—</div></div>
+          <div class="d"><div class="dh">四 <b>17</b></div><div class="mit none">—</div></div>
+          <div class="d"><div class="dh">五 <b>18</b></div><div class="mit none">—</div></div>
+          <div class="d"><div class="dh">六 <b>19</b></div><div class="mit none">—</div></div>
+          <div class="d"><div class="dh">日 <b>20</b></div><div class="mit none">—</div></div>
+        </div>
+      </article>
+    </div>
+  </main>
+
+  <!-- 右侧便签 -->
+  <aside class="sticky-col">
+    <section class="sticky s1">
+      <h3>⏱ 本周待办</h3>
+      <div class="s-sub">这周想起的、这周要做完的事</div>
+      <ul>
+        <li class="done"><i>✓</i>给妈妈打电话</li>
+        <li class="done"><i>✓</i>交物业费</li>
+        <li><i>○</i>预约牙医<span class="due">周五前</span></li>
+        <li><i>○</i>还图书馆的书<span class="due">周日</span></li>
+        <li><i>○</i>整理上周照片到相册</li>
+      </ul>
+      <div class="add-line">＋ 随手记一笔…</div>
+    </section>
+
+    <section class="sticky s2">
+      <h3>🌱 灵感收藏夹</h3>
+      <div class="s-sub">没有期限的长期想法</div>
+      <ul>
+        <li><i>○</i>整理 2024–2026 相册</li>
+        <li><i>○</i>学摄影基础（B 站收藏课）</li>
+        <li><i>○</i>换发护照</li>
+        <li><i>○</i>看《地球脉动 III》</li>
+        <li><i>○</i>研究日本红叶季行程</li>
+      </ul>
+      <div class="add-line">＋ 收藏一个想法…</div>
+    </section>
+  </aside>
+</div>
+
+</body>
+</html>

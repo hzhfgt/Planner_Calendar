@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>方案四 · 浅色驾驶舱 — 拾光计划</title>
+<style>
+  :root {
+    --bg: #f3f5f9;
+    --panel: #ffffff;
+    --panel-2: #f8fafc;
+    --line: #e4e8ef;
+    --ink: #22262e;
+    --ink-2: #66707f;
+    --ink-3: #9aa3b2;
+    --accent: #2563eb;
+    --accent-soft: #e9f0fe;
+    --amber: #d97706;
+    --amber-soft: #fdf3e3;
+    --green: #0e9f6e;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", sans-serif;
+    background: var(--bg); color: var(--ink); font-size: 13px;
+    height: 100vh; overflow: hidden;
+  }
+  .mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+
+  /* ---------- 顶栏 ---------- */
+  .topbar {
+    height: 50px; display: flex; align-items: center; gap: 18px;
+    padding: 0 20px; background: var(--panel); border-bottom: 1px solid var(--line);
+  }
+  .logo { font-weight: 800; font-size: 15px; letter-spacing: 1px; }
+  .logo span { color: var(--accent); }
+  .pos { font-size: 12.5px; color: var(--ink-2); display: flex; align-items: center; gap: 8px; }
+  .pos b { color: var(--ink); font-weight: 600; }
+  .pos .chip { background: var(--accent-soft); color: var(--accent); font-weight: 600; font-size: 11.5px; border-radius: 6px; padding: 2px 8px; }
+  .topnav { margin-left: auto; display: flex; gap: 2px; }
+  .topnav a { color: var(--ink-3); text-decoration: none; font-size: 12.5px; padding: 6px 12px; border-radius: 7px; }
+  .topnav a.on { color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+
+  .dash { display: flex; flex-direction: column; height: calc(100vh - 50px); padding: 14px 18px 16px; gap: 12px; }
+
+  /* ---------- 目标行（轻薄） ---------- */
+  .goals-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .goal {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 11px;
+    padding: 9px 14px 10px;
+  }
+  .goal .gt { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+  .goal h3 { font-size: 12.5px; font-weight: 600; }
+  .goal .pct { font-size: 11px; color: var(--ink-3); }
+  .goal .pct b { font-weight: 700; }
+  .bar { height: 4px; background: #edf0f4; border-radius: 2px; overflow: hidden; }
+  .bar i { display: block; height: 100%; border-radius: 2px; }
+  .c1 { color: #2563eb; } .c1 i, i.c1 { background: #2563eb; }
+  .c2 { color: #0e9f6e; } i.c2 { background: #0e9f6e; }
+  .c3 { color: #7c3aed; } i.c3 { background: #7c3aed; }
+  .c4 { color: #e11d48; } i.c4 { background: #e11d48; }
+
+  /* ---------- 主区 ---------- */
+  .main { display: grid; grid-template-columns: 158px minmax(0,1fr) 284px; gap: 12px; flex: 1; min-height: 0; }
+
+  /* 左：年度周导航（月份缩略） */
+  .minimap {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    overflow-y: auto; padding: 14px 10px 14px 14px;
+  }
+  .mm-year { font-size: 11px; font-weight: 700; letter-spacing: 2px; color: var(--ink-3); margin-bottom: 12px; }
+  .mm-month { margin-bottom: 14px; }
+  .mm-mname {
+    font-size: 12px; font-weight: 600; color: var(--ink-3);
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 5px; padding: 0 6px;
+  }
+  .mm-month.now .mm-mname { color: var(--accent); }
+  .mm-mname .nowdot { font-size: 9.5px; background: var(--accent); color: #fff; border-radius: 4px; padding: 1px 5px; font-weight: 700; }
+  .mm-w {
+    display: flex; align-items: center; gap: 7px;
+    padding: 3px 6px; border-radius: 6px; cursor: pointer;
+  }
+  .mm-w:hover { background: var(--panel-2); }
+  .mm-w .wn { font-size: 10px; color: var(--ink-3); width: 26px; }
+  .mm-w .dt { display: flex; gap: 2.5px; }
+  .mm-w .dt i { width: 7px; height: 7px; border-radius: 2px; background: #edf0f4; }
+  .mm-w .dt i.f { background: #c3d3f5; }
+  .mm-w .dt i.today { background: var(--amber); }
+  .mm-w.now { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); }
+  .mm-w.now .wn { color: var(--accent); font-weight: 700; }
+  .mm-anchor { margin-top: 4px; text-align: center; }
+  .mm-anchor a { font-size: 11px; color: var(--accent); text-decoration: none; }
+
+  /* 中：周矩阵 */
+  .matrix {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .mx-head {
+    display: grid; grid-template-columns: 218px repeat(7, 1fr);
+    border-bottom: 1px solid var(--line); background: var(--panel-2);
+  }
+  .mx-head div { padding: 8px 10px; font-size: 11px; color: var(--ink-3); text-align: center; }
+  .mx-head div:first-child { text-align: left; padding-left: 14px; }
+
+  .wrow {
+    display: grid; grid-template-columns: 218px repeat(7, 1fr);
+    flex: 1; border-bottom: 1px solid var(--line); min-height: 0;
+  }
+  .wrow:last-of-type { border-bottom: none; }
+
+  .wlabel {
+    border-right: 1px solid var(--line); background: var(--panel-2);
+    padding: 10px 13px; display: flex; flex-direction: column; gap: 4px; overflow: hidden;
+  }
+  .wl-top { display: flex; align-items: center; gap: 8px; }
+  .wl-top .wn { font-size: 14px; font-weight: 700; }
+  .wl-top .wr { font-size: 10.5px; color: var(--ink-3); }
+  .now-tag { font-size: 9.5px; background: var(--accent); color: #fff; font-weight: 700; border-radius: 4px; padding: 1.5px 6px; }
+  .past-tag { font-size: 10px; color: var(--green); margin-left: auto; }
+  .wgoal { font-size: 12px; color: var(--ink); line-height: 1.5; display: flex; gap: 6px; align-items: baseline; }
+  .wgoal i { width: 10px; height: 10px; border: 1.5px solid #c0c7d1; border-radius: 3px; flex: none; transform: translateY(1.5px); font-style: normal; }
+  .wgoal.done { color: var(--ink-3); text-decoration: line-through; }
+  .wgoal.done i { background: var(--green); border-color: var(--green); }
+
+  .wrow.past { opacity: .5; }
+  .wrow.past .dcell .mit { border: none; padding-left: 0; color: var(--ink-3); font-size: 10px; }
+  .wrow.now { background: #f6f9ff; }
+  .wrow.now .wlabel { background: var(--accent-soft); }
+
+  .dcell {
+    border-right: 1px solid var(--line); padding: 8px 9px;
+    display: flex; flex-direction: column; gap: 5px; overflow: hidden;
+  }
+  .dcell:last-child { border-right: none; }
+  .dcell .dh { display: flex; align-items: baseline; justify-content: space-between; }
+  .dcell .dn { font-size: 12px; font-weight: 600; color: var(--ink-2); }
+  .dcell .dow { font-size: 10px; color: var(--ink-3); }
+  .dcell.today { background: var(--amber-soft); box-shadow: inset 0 0 0 1.5px var(--amber); }
+  .dcell.today .dn, .dcell.today .dow { color: var(--amber); }
+  .dcell.today .dow { font-weight: 700; }
+  .mit {
+    font-size: 11.5px; line-height: 1.45; color: var(--ink);
+    border-left: 2px solid var(--amber); padding-left: 6px;
+  }
+  .mit::before { content: "★ "; color: var(--amber); }
+  .wrow.past .mit::before { content: ""; }
+  .mit.none { color: #c3c9d3; border-left-color: #e8ebf0; }
+  .mit.none::before { content: "☆ "; color: #dfe3ea; }
+
+  .mx-foot {
+    display: flex; gap: 18px; padding: 7px 14px; font-size: 11px; color: var(--ink-3);
+    border-top: 1px solid var(--line); background: var(--panel-2);
+  }
+  .mx-foot b { color: var(--accent); font-weight: 600; }
+
+  /* 右：待办 */
+  .side { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+  .todo {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden;
+  }
+  .todo h2 {
+    font-size: 12.5px; font-weight: 700; padding: 11px 14px 9px;
+    display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--line);
+  }
+  .todo h2 .cnt { font-size: 10.5px; font-weight: 500; color: var(--ink-3); background: var(--panel-2); border-radius: 8px; padding: 1px 7px; }
+  .todo ul { flex: 1; overflow-y: auto; padding: 6px 8px; }
+  .titem { display: flex; gap: 8px; align-items: flex-start; padding: 6px 7px; border-radius: 7px; font-size: 12.5px; line-height: 1.5; list-style: none; }
+  .titem:hover { background: var(--panel-2); }
+  .titem i { width: 14px; height: 14px; margin-top: 2px; flex: none; border: 1.5px solid #c0c7d1; border-radius: 5px; display: inline-flex; align-items: center; justify-content: center; font-style: normal; font-size: 9px; color: #fff; }
+  .titem.done { color: var(--ink-3); text-decoration: line-through; }
+  .titem.done i { background: var(--green); border-color: var(--green); }
+  .titem .due { font-size: 10px; color: var(--amber); background: var(--amber-soft); border-radius: 4px; padding: 0 5px; white-space: nowrap; }
+  .titem .promote { margin-left: auto; font-size: 10px; color: var(--accent); white-space: nowrap; opacity: 0; }
+  .titem:hover .promote { opacity: 1; }
+  .todo .add { border-top: 1px solid var(--line); padding: 8px 10px; }
+  .todo .add input {
+    width: 100%; border: 1px solid var(--line); background: var(--panel-2); border-radius: 7px;
+    padding: 7px 10px; font-size: 12px; color: var(--ink); outline: none; font-family: inherit;
+  }
+  .todo .add input:focus { border-color: var(--accent); background: #fff; }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="logo">拾光<span>·</span>计划</div>
+  <div class="pos">
+    <span>2026年9月3日 <b>周四</b></span>
+    <span class="chip">九月 · W36</span>
+    <span style="color:var(--ink-3)">下半年第 10 周</span>
+  </div>
+  <nav class="topnav">
+    <a href="#" class="on">周计划</a>
+    <a href="#">目标</a>
+    <a href="#">复盘</a>
+  </nav>
+</header>
+
+<div class="dash">
+
+  <!-- 半年目标（轻薄一行） -->
+  <section class="goals-row">
+    <div class="goal"><div class="gt"><h3 class="c1">Planner MVP 上线</h3><span class="pct"><b class="c1">62%</b> · 11月</span></div><div class="bar"><i class="c1" style="width:62%"></i></div></div>
+    <div class="goal"><div class="gt"><h3 class="c2">体脂降到 18%</h3><span class="pct"><b class="c2">45%</b> · 当前 20.1%</span></div><div class="bar"><i class="c2" style="width:45%"></i></div></div>
+    <div class="goal"><div class="gt"><h3 class="c3">读完 6 本书</h3><span class="pct"><b class="c3">4/6</b> · 在读第 5 本</span></div><div class="bar"><i class="c3" style="width:66%"></i></div></div>
+    <div class="goal"><div class="gt"><h3 class="c4">西班牙语 A1</h3><span class="pct"><b class="c4">20%</b> · 落后计划</span></div><div class="bar"><i class="c4" style="width:20%"></i></div></div>
+  </section>
+
+  <div class="main">
+    <!-- 年度周导航 -->
+    <aside class="minimap">
+      <div class="mm-year">2026</div>
+
+      <div class="mm-month">
+        <div class="mm-mname">7月</div>
+        <div class="mm-w"><span class="wn mono">W28</span><span class="dt"><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i></span></div>
+        <div class="mm-w"><span class="wn mono">W29</span><span class="dt"><i class="f"></i><i></i><i class="f"></i><i class="f"></i><i></i><i class="f"></i><i class="f"></i></span></div>
+        <div class="mm-w"><span class="wn mono">W30</span><span class="dt"><i class="f"></i><i class="f"></i><i class="f"></i><i></i><i class="f"></i><i class="f"></i><i class="f"></i></span></div>
+        <div class="mm-w"><span class="wn mono">W31</span><span class="dt"><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i></i><i class="f"></i></span></div>
+      </div>
+
+      <div class="mm-month">
+        <div class="mm-mname">8月</div>
+        <div class="mm-w"><span class="wn mono">W32</span><span class="dt"><i class="f"></i><i class="f"></i><i></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i></span></div>
+        <div class="mm-w"><span class="wn mono">W33</span><span class="dt"><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i></i><i class="f"></i><i></i></span></div>
+        <div class="mm-w"><span class="wn mono">W34</span><span class="dt"><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i></span></div>
+        <div class="mm-w"><span class="wn mono">W35</span><span class="dt"><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i></span></div>
+      </div>
+
+      <div class="mm-month now">
+        <div class="mm-mname">9月 <span class="nowdot">本月</span></div>
+        <div class="mm-w now"><span class="wn mono">W36</span><span class="dt"><i class="f"></i><i class="f"></i><i class="f"></i><i class="today"></i><i></i><i></i><i></i></span></div>
+        <div class="mm-w"><span class="wn mono">W37</span><span class="dt"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
+        <div class="mm-w"><span class="wn mono">W38</span><span class="dt"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
+        <div class="mm-w"><span class="wn mono">W39</span><span class="dt"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
+        <div class="mm-w"><span class="wn mono">W40</span><span class="dt"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
+      </div>
+
+      <div class="mm-month">
+        <div class="mm-mname">10月</div>
+        <div class="mm-w"><span class="wn mono">W41</span><span class="dt"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
+        <div class="mm-w"><span class="wn mono">W42</span><span class="dt"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
+        <div class="mm-w"><span class="wn mono">W43</span><span class="dt"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
+        <div class="mm-w"><span class="wn mono">W44</span><span class="dt"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
+      </div>
+
+      <div class="mm-month">
+        <div class="mm-mname">11月</div>
+        <div class="mm-w"><span class="wn mono">W45</span><span class="dt"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
+        <div class="mm-w"><span class="wn mono">W46</span><span class="dt"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
+        <div class="mm-w"><span class="wn mono">W47</span><span class="dt"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
+        <div class="mm-w"><span class="wn mono">W48</span><span class="dt"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
+      </div>
+
+      <div class="mm-anchor"><a href="#now">⌖ 回到本周</a></div>
+    </aside>
+
+    <!-- 周矩阵 -->
+    <section class="matrix">
+      <div class="mx-head">
+        <div>周 / 本周目标</div><div>一</div><div>二</div><div>三</div><div>四</div><div>五</div><div>六</div><div>日</div>
+      </div>
+
+      <!-- W35 过去：MIT 弱化为小灰字 -->
+      <div class="wrow past">
+        <div class="wlabel">
+          <div class="wl-top"><span class="wn mono">W35</span><span class="wr">8/24 – 8/30</span><span class="past-tag">✓ 3/3</span></div>
+          <div class="wgoal done"><i></i>完成支付模块开发</div>
+          <div class="wgoal done"><i></i>跑步 3 次</div>
+          <div class="wgoal done"><i></i>读完《人类简史》</div>
+        </div>
+        <div class="dcell"><div class="dh"><span class="dn mono">24</span></div><div class="mit">支付接口联调</div></div>
+        <div class="dcell"><div class="dh"><span class="dn mono">25</span></div><div class="mit">晨跑 5km</div></div>
+        <div class="dcell"><div class="dh"><span class="dn mono">26</span></div><div class="mit">写接口文档</div></div>
+        <div class="dcell"><div class="dh"><span class="dn mono">27</span></div><div class="mit">修回调 bug</div></div>
+        <div class="dcell"><div class="dh"><span class="dn mono">28</span></div><div class="mit">晨跑 5km</div></div>
+        <div class="dcell"><div class="dh"><span class="dn mono">29</span></div><div class="mit">读完第 8 章</div></div>
+        <div class="dcell"><div class="dh"><span class="dn mono">30</span></div><div class="mit">周复盘</div></div>
+      </div>
+
+      <!-- W36 本周 -->
+      <div class="wrow now">
+        <div class="wlabel">
+          <div class="wl-top"><span class="wn mono">W36</span><span class="now-tag">本周</span><span class="wr">8/31 – 9/6</span></div>
+          <div class="wgoal done"><i></i>支付模块联调收尾</div>
+          <div class="wgoal"><i></i>跑步 3 次（已 1/3）</div>
+          <div class="wgoal"><i></i>写《人类简史》书评</div>
+        </div>
+        <div class="dcell"><div class="dh"><span class="dn mono">31</span><span class="dow">一</span></div><div class="mit">联调环境部署</div></div>
+        <div class="dcell"><div class="dh"><span class="dn mono">1</span><span class="dow">二</span></div><div class="mit">晨跑 5km</div></div>
+        <div class="dcell"><div class="dh"><span class="dn mono">2</span><span class="dow">三</span></div><div class="mit">完成回调测试</div></div>
+        <div class="dcell today"><div class="dh"><span class="dn mono">3</span><span class="dow">今天</span></div><div class="mit">敲定支付上线方案</div></div>
+        <div class="dcell"><div class="dh"><span class="dn mono">4</span><span class="dow">五</span></div><div class="mit none">明早填写</div></div>
+        <div class="dcell"><div class="dh"><span class="dn mono">5</span><span class="dow">六</span></div><div class="mit none">明早填写</div></div>
+        <div class="dcell"><div class="dh"><span class="dn mono">6</span><span class="dow">日</span></div><div class="mit none">明早填写</div></div>
+      </div>
+
+      <!-- W37 -->
+      <div class="wrow">
+        <div class="wlabel">
+          <div class="wl-top"><span class="wn mono">W37</span><span class="wr">9/7 – 9/13</span></div>
+          <div class="wgoal"><i></i>MVP 灰度发布</div>
+          <div class="wgoal"><i></i>力量训练 2 次</div>
+          <div class="wgoal"><i></i>西语第 4 单元</div>
+        </div>
+        <div class="dcell"><div class="dh"><span class="dn mono">7</span></div><div class="mit none">—</div></div>
+        <div class="dcell"><div class="dh"><span class="dn mono">8</span></div><div class="mit none">—</div></div>
+        <div class="dcell"><div class="dh"><span class="dn mono">9</span></div><div class="mit none">—</div></div>
+        <div class="dcell"><div class="dh"><span class="dn mono">10</span></div><div class="mit none">—</div></div>
+        <div class="dcell"><div class="dh"><span class="dn mono">11</span></div><div class="mit none">—</div></div>
+        <div class="dcell"><div class="dh"><span class="dn mono">12</span></div><div class="mit none">—</div></div>
+        <div class="dcell"><div class="dh"><span class="dn mono">13</span></div><div class="mit none">—</div></div>
+      </div>
+
+      <!-- W38 -->
+      <div class="wrow">
+        <div class="wlabel">
+          <div class="wl-top"><span class="wn mono">W38</span><span class="wr">9/14 – 9/20</span></div>
+          <div class="wgoal"><i></i>收集灰度反馈并迭代</div>
+        </div>
+        <div class="dcell"><div class="dh"><span class="dn mono">14</span></div><div class="mit none">—</div></div>
+        <div class="dcell"><div class="dh"><span class="dn mono">15</span></div><div class="mit none">—</div></div>
+        <div class="dcell"><div class="dh"><span class="dn mono">16</span></div><div class="mit none">—</div></div>
+        <div class="dcell"><div class="dh"><span class="dn mono">17</span></div><div class="mit none">—</div></div>
+        <div class="dcell"><div class="dh"><span class="dn mono">18</span></div><div class="mit none">—</div></div>
+        <div class="dcell"><div class="dh"><span class="dn mono">19</span></div><div class="mit none">—</div></div>
+        <div class="dcell"><div class="dh"><span class="dn mono">20</span></div><div class="mit none">—</div></div>
+      </div>
+
+      <div class="mx-foot">
+        <span>本周目标 <b>1/3</b></span>
+        <span>MIT 连续 <b>11 天</b></span>
+        <span>⇅ 滚动查看更多周</span>
+      </div>
+    </section>
+
+    <!-- 右侧待办 -->
+    <aside class="side">
+      <section class="todo">
+        <h2>⏱ 本周待办 <span class="cnt">3</span></h2>
+        <ul>
+          <li class="titem done"><i>✓</i><span>给妈妈打电话</span></li>
+          <li class="titem done"><i>✓</i><span>交物业费</span></li>
+          <li class="titem"><i></i><span>预约牙医</span><span class="due">周五前</span></li>
+          <li class="titem"><i></i><span>还图书馆的书</span><span class="due">周日</span></li>
+          <li class="titem"><i></i><span>整理上周照片到相册</span></li>
+        </ul>
+        <div class="add"><input placeholder="＋ 本周内要做完的事…"></div>
+      </section>
+      <section class="todo">
+        <h2>🌱 长期清单 <span class="cnt">5</span></h2>
+        <ul>
+          <li class="titem"><i></i><span>整理 2024–2026 相册</span><span class="promote">→ 排进某周</span></li>
+          <li class="titem"><i></i><span>学摄影基础（B 站收藏课）</span><span class="promote">→ 排进某周</span></li>
+          <li class="titem"><i></i><span>换发护照</span><span class="promote">→ 排进某周</span></li>
+          <li class="titem"><i></i><span>看《地球脉动 III》</span><span class="promote">→ 排进某周</span></li>
+          <li class="titem"><i></i><span>研究日本红叶季行程</span><span class="promote">→ 排进某周</span></li>
+        </ul>
+        <div class="add"><input placeholder="＋ 长期想做的事…"></div>
+      </section>
+    </aside>
+  </div>
+</div>
+
+</body>
+</html>

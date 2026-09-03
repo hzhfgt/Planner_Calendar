@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>拾光计划 · 周计划工具</title>
+<style>
+  :root {
+    --bg: #f6f4ee;
+    --panel: #fffefa;
+    --panel-2: #faf8f1;
+    --line: #e6e1d3;
+    --ink: #2c2823;
+    --ink-2: #77705f;
+    --ink-3: #aaa392;
+    --accent: #c2521e;
+    --accent-soft: #fbeee4;
+    --olive: #66794a;
+    --olive-soft: #eff2e4;
+    --gold: #b98a1d;
+    --gold-soft: #fbf3dd;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", sans-serif;
+    background: var(--bg); color: var(--ink); font-size: 13.5px;
+    height: 100vh; overflow: hidden;
+  }
+  .mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+  button { font-family: inherit; cursor: pointer; }
+  input { font-family: inherit; outline: none; }
+
+  /* ---------- 顶栏 ---------- */
+  .topbar {
+    height: 50px; display: flex; align-items: center; gap: 18px;
+    padding: 0 22px; background: var(--panel); border-bottom: 1px solid var(--line);
+  }
+  .logo { font-weight: 800; font-size: 15px; letter-spacing: 1px; }
+  .logo span { color: var(--accent); }
+  .half-switch { display: flex; align-items: center; gap: 4px; }
+  .half-switch button {
+    border: 1px solid var(--line); background: var(--panel-2); color: var(--ink-2);
+    width: 22px; height: 22px; border-radius: 6px; font-size: 13px; line-height: 1;
+  }
+  .half-switch button:hover { color: var(--accent); border-color: var(--accent); }
+  .half-switch .hl { font-size: 12.5px; font-weight: 600; min-width: 86px; text-align: center; }
+  .pos { font-size: 12.5px; color: var(--ink-2); }
+  .pos b { color: var(--ink); }
+  .pos .chip { background: var(--accent-soft); color: var(--accent); font-weight: 600; font-size: 11.5px; border-radius: 6px; padding: 2px 8px; margin: 0 4px; }
+  .ghost-btn {
+    margin-left: auto; border: 1px solid var(--line); background: none; color: var(--ink-2);
+    font-size: 12px; border-radius: 8px; padding: 6px 12px;
+  }
+  .ghost-btn:hover { color: var(--accent); border-color: var(--accent); }
+
+  .layout {
+    display: grid; grid-template-columns: 168px minmax(0,1fr) 292px;
+    gap: 14px; height: calc(100vh - 50px); padding: 16px 20px;
+  }
+
+  /* ---------- 左：年度周导航 ---------- */
+  .minimap {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+    overflow-y: auto; padding: 14px 10px 14px 14px;
+  }
+  .mm-year { font-size: 11px; font-weight: 700; letter-spacing: 2px; color: var(--ink-3); margin-bottom: 12px; }
+  .mm-month { margin-bottom: 14px; }
+  .mm-mname { font-size: 12px; font-weight: 600; color: var(--ink-3); display: flex; align-items: center; justify-content: space-between; margin-bottom: 5px; padding: 0 6px; }
+  .mm-month.now .mm-mname { color: var(--accent); }
+  .mm-mname .nowdot { font-size: 9.5px; background: var(--accent); color: #fff; border-radius: 4px; padding: 1px 5px; font-weight: 700; }
+  .mm-dow { display: grid; grid-template-columns: repeat(7,1fr); margin-bottom: 4px; padding: 0 2px; }
+  .mm-dow span { text-align: center; font-size: 9px; color: var(--ink-3); }
+  .mm-grid { display: grid; grid-template-columns: repeat(7,1fr); }
+  .mm-grid i, .mm-grid span {
+    display: flex; align-items: center; justify-content: center;
+    height: 21px; font-size: 10px; font-style: normal; color: var(--ink-2);
+    border-radius: 4px; position: relative;
+  }
+  .mm-grid span { cursor: pointer; }
+  .mm-grid span:hover { background: var(--panel-2); }
+  .mm-grid span.f::after {
+    content: ""; position: absolute; bottom: 1.5px;
+    width: 3px; height: 3px; border-radius: 50%; background: var(--gold);
+  }
+  .mm-grid span.wk-now { background: var(--accent-soft); border-radius: 3px; }
+  .mm-grid span.wk-sel { box-shadow: inset 0 0 0 1.5px var(--gold); }
+  .mm-grid span.today { background: var(--accent); color: #fff; font-weight: 700; }
+  .mm-grid span.today::after { background: #fff; }
+  .mm-anchor { margin-top: 4px; text-align: center; }
+  .mm-anchor button { border: none; background: none; font-size: 11px; color: var(--accent); }
+  .mm-anchor button:hover { text-decoration: underline; }
+
+  /* ---------- 中：周焦点手风琴 ---------- */
+  .weeks { overflow-y: auto; padding-right: 4px; display: flex; flex-direction: column; gap: 12px; padding-bottom: 40px; }
+  .weeks > * { flex-shrink: 0; }
+
+  .wk-past {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden;
+  }
+  .wk-bar {
+    padding: 11px 16px; display: flex; align-items: center; gap: 12px;
+    cursor: pointer; color: var(--ink-2); font-size: 12.5px; user-select: none;
+  }
+  .wk-bar:hover { background: var(--panel-2); }
+  .wk-bar .wn { font-weight: 700; color: var(--ink); font-size: 13px; }
+  .wk-bar .ok { color: var(--olive); }
+  .wk-bar .dim { color: var(--ink-3); }
+  .wk-bar .chev { margin-left: auto; color: var(--ink-3); font-size: 11px; }
+  .wk-detail { border-top: 1px dashed var(--line); display: grid; grid-template-columns: 250px 1fr; background: var(--panel-2); }
+  .wk-past.sel, .wk-next.sel { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
+
+  /* 当前周大卡 */
+  .wk-now {
+    background: var(--panel); border: 1.5px solid var(--accent); border-radius: 16px;
+    box-shadow: 0 8px 26px rgba(194,82,30,.10); overflow: hidden; flex: none;
+  }
+  .wk-now-head { display: flex; align-items: baseline; gap: 12px; padding: 16px 22px 12px; }
+  .wk-now-head .wn { font-size: 22px; font-weight: 800; }
+  .wk-now-head .wr { font-size: 12px; color: var(--ink-3); }
+  .wk-now-head .badge { background: var(--accent); color: #fff; font-size: 10.5px; font-weight: 700; border-radius: 12px; padding: 2.5px 10px; letter-spacing: 1px; }
+  .wk-now-head .prog { margin-left: auto; font-size: 11.5px; color: var(--ink-2); }
+  .wk-now-head .prog b { color: var(--accent); }
+  .wk-now-body { display: grid; grid-template-columns: 250px 1fr; border-top: 1px solid var(--line); }
+
+  .goals-pane { padding: 13px 16px; border-right: 1px solid var(--line); background: var(--panel-2); }
+  .goals-pane h4 { font-size: 11px; letter-spacing: 2px; color: var(--olive); font-weight: 700; margin-bottom: 6px; }
+  .gline { display: flex; gap: 8px; align-items: flex-start; padding: 6px 4px; font-size: 13px; line-height: 1.5; border-radius: 7px; }
+  .gline:hover { background: #f3efe2; }
+  .gline .chk {
+    width: 14px; height: 14px; margin-top: 3px; flex: none; padding: 0;
+    border: 1.5px solid #c8c2b0; border-radius: 5px; background: none;
+    font-size: 9px; color: #fff; line-height: 1;
+  }
+  .gline.done .tx { color: var(--ink-3); text-decoration: line-through; }
+  .gline.done .chk { background: var(--olive); border-color: var(--olive); }
+  .gline .tx { cursor: text; flex: 1; min-width: 0; }
+  .gline .del { border: none; background: none; color: var(--ink-3); font-size: 13px; padding: 0 3px; opacity: 0; flex: none; }
+  .gline:hover .del { opacity: 1; }
+  .gline .del:hover { color: #b3402a; }
+  .gline .gedit-input, .mit-input {
+    width: 100%; border: 1px solid var(--accent); border-radius: 6px; background: #fff;
+    font-size: 12.5px; padding: 3px 7px; color: var(--ink);
+  }
+  .gadd-input {
+    width: 100%; margin-top: 8px; border: none; background: transparent;
+    font-size: 12.5px; color: var(--ink); padding: 5px 4px;
+  }
+  .gadd-input::placeholder { color: var(--ink-3); }
+
+  .days-pane { display: grid; grid-template-columns: repeat(7, 1fr); }
+  .dp { padding: 11px 9px 12px; border-right: 1px solid var(--line); min-height: 96px; }
+  .dp:last-child { border-right: none; }
+  .dp .dh { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+  .dp .dn { font-size: 13px; font-weight: 700; color: var(--ink-2); }
+  .dp .dow { font-size: 10px; color: var(--ink-3); }
+  .dp.today { background: var(--gold-soft); }
+  .dp.today .dn, .dp.today .dow { color: var(--accent); }
+  .dp .mit { font-size: 11.5px; line-height: 1.45; cursor: text; border-radius: 4px; padding: 2px 3px; margin: -2px -3px; }
+  .dp .mit:hover { background: rgba(185,138,29,.08); }
+  .dp .mit::before { content: "★ "; color: var(--gold); }
+  .dp .mit.none { color: var(--ink-3); }
+  .dp .mit.none::before { content: "☆ "; color: #d8d2c2; }
+  .wk-past .dp .mit { color: var(--ink-2); }
+  .wk-past .days-pane { opacity: .85; }
+
+  /* 未来周 */
+  .wk-next { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; }
+  .wk-next .nh { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
+  .wk-next .wn { font-size: 14px; font-weight: 700; }
+  .wk-next .wr { font-size: 11px; color: var(--ink-3); }
+  .wk-next .nudge { margin-left: auto; font-size: 11px; color: var(--ink-3); }
+  .ngoals { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip-goal {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 12px; color: var(--ink);
+    border: 1px solid var(--line); background: var(--panel-2); border-radius: 7px; padding: 4px 10px;
+  }
+  .chip-goal .tx { cursor: text; }
+  .chip-goal .del { border: none; background: none; color: var(--ink-3); font-size: 12px; padding: 0; opacity: 0; }
+  .chip-goal:hover .del { opacity: 1; }
+  .chip-goal .del:hover { color: #b3402a; }
+  .nadd-input {
+    border: 1px dashed var(--line); background: none; border-radius: 7px;
+    font-size: 12px; color: var(--ink); padding: 4px 10px; min-width: 150px;
+  }
+  .nadd-input::placeholder { color: var(--ink-3); }
+
+  /* ---------- 右栏 ---------- */
+  .rail { overflow-y: auto; display: flex; flex-direction: column; gap: 12px; min-height: 0; padding-bottom: 20px; }
+  .box { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 13px 15px; }
+  .box h2 { font-size: 12.5px; font-weight: 700; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+  .box h2 .cnt { font-size: 10.5px; font-weight: 500; color: var(--ink-3); background: var(--panel-2); border-radius: 8px; padding: 1px 7px; }
+  .box h2 .cnt.link { color: var(--accent); cursor: pointer; }
+  .box h2 .cnt.link:hover { text-decoration: underline; }
+  .box h2 .mini-add {
+    margin-left: auto; border: none; background: none; color: var(--ink-3); font-size: 15px; padding: 0 3px;
+  }
+  .box h2 .mini-add:hover { color: var(--accent); }
+
+  .goal-mini { margin-bottom: 10px; cursor: pointer; padding: 4px 6px; margin-left: -6px; margin-right: -6px; border-radius: 8px; }
+  .goal-mini:hover { background: var(--panel-2); }
+  .goal-mini .gm-t { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; gap: 8px; }
+  .goal-mini .gm-t b { font-weight: 600; }
+  .goal-mini .gm-t span { color: var(--ink-3); font-size: 11px; white-space: nowrap; }
+  .goal-mini .gm-n { font-size: 10.5px; color: var(--ink-3); margin-bottom: 4px; }
+  .bar { height: 4px; background: #f0ede3; border-radius: 2px; overflow: hidden; }
+  .bar i { display: block; height: 100%; border-radius: 2px; }
+  .empty-hint { font-size: 12px; color: var(--ink-3); line-height: 1.7; padding: 2px 0 6px; }
+
+  .titem { display: flex; gap: 8px; align-items: flex-start; padding: 5px 4px; font-size: 12.5px; line-height: 1.5; border-radius: 7px; }
+  .titem:hover { background: var(--panel-2); }
+  .titem .chk {
+    width: 14px; height: 14px; margin-top: 2px; flex: none; padding: 0;
+    border: 1.5px solid #c8c2b0; border-radius: 5px; background: none;
+    font-size: 9px; color: #fff; line-height: 1;
+  }
+  .titem.done .tx { color: var(--ink-3); text-decoration: line-through; }
+  .titem.done .chk { background: var(--olive); border-color: var(--olive); }
+  .titem .tx { flex: 1; min-width: 0; cursor: text; }
+  .titem .del, .titem .promote {
+    border: none; background: none; font-size: 11px; padding: 0 3px; opacity: 0; flex: none;
+  }
+  .titem:hover .del, .titem:hover .promote { opacity: 1; }
+  .titem .del { color: var(--ink-3); font-size: 13px; }
+  .titem .del:hover { color: #b3402a; }
+  .titem .promote { color: var(--accent); }
+  .titem .promote:hover { text-decoration: underline; }
+  .bare-input {
+    width: 100%; border: none; background: transparent; font-size: 12.5px;
+    color: var(--ink); padding: 8px 4px 2px; border-top: 1px dashed var(--line); margin-top: 4px;
+  }
+  .bare-input::placeholder { color: var(--ink-3); }
+
+  .rail-foot { text-align: center; font-size: 11px; color: var(--ink-3); padding-bottom: 6px; }
+  .rail-foot a { color: var(--ink-3); text-decoration: none; }
+  .rail-foot a:hover { color: var(--accent); }
+
+  /* ---------- 弹窗 / 提示 ---------- */
+  .mask {
+    position: fixed; inset: 0; background: rgba(44,40,35,.35);
+    display: flex; align-items: center; justify-content: center; z-index: 100;
+  }
+  .modal {
+    background: var(--panel); border-radius: 16px; padding: 22px 24px; width: 340px;
+    box-shadow: 0 20px 60px rgba(44,40,35,.25);
+  }
+  .modal h3 { font-size: 15px; margin-bottom: 16px; }
+  .modal label { display: block; font-size: 12px; color: var(--ink-2); margin-bottom: 12px; }
+  .modal input[type=text] {
+    width: 100%; margin-top: 5px; border: 1px solid var(--line); border-radius: 8px;
+    padding: 8px 10px; font-size: 13px; color: var(--ink); background: var(--panel-2);
+  }
+  .modal input[type=text]:focus { border-color: var(--accent); background: #fff; }
+  .modal .range-row { display: flex; align-items: center; gap: 10px; margin-top: 5px; }
+  .modal input[type=range] { flex: 1; accent-color: var(--accent); }
+  .modal .rv { font-size: 12px; font-weight: 700; color: var(--accent); width: 38px; text-align: right; }
+  .modal .m-btns { display: flex; gap: 8px; margin-top: 8px; }
+  .modal .m-btns button { border-radius: 8px; padding: 8px 14px; font-size: 12.5px; border: 1px solid var(--line); background: none; color: var(--ink-2); }
+  .modal .m-btns .primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; margin-left: auto; }
+  .modal .m-btns .danger { color: #b3402a; }
+  .modal .m-btns button:hover { filter: brightness(.97); }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 30px; transform: translateX(-50%) translateY(10px);
+    background: #2c2823; color: #f6f4ee; padding: 9px 18px; border-radius: 20px;
+    font-size: 12.5px; opacity: 0; transition: .25s; pointer-events: none; z-index: 200;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="logo">拾光<span>·</span>计划</div>
+  <div class="half-switch">
+    <button id="halfPrev" title="上一个半年">‹</button>
+    <span class="hl" id="halfLabel"></span>
+    <button id="halfNext" title="下一个半年">›</button>
+  </div>
+  <div class="pos" id="posInfo"></div>
+  <button class="ghost-btn" id="backNow">⌖ 回到本周</button>
+</header>
+
+<div class="layout">
+  <aside class="minimap" id="minimap"></aside>
+  <main class="weeks" id="weeks"></main>
+  <aside class="rail">
+    <section class="box">
+      <h2>🎯 <span id="goalHalfLabel"></span><button class="mini-add" id="goalAdd" title="添加目标">＋</button></h2>
+      <div id="goalList"></div>
+    </section>
+    <section class="box">
+      <h2>⏱ <span id="twTitle">本周待办</span> <span class="cnt" id="twRange"></span> <span class="cnt" id="twCnt"></span></h2>
+      <div id="todoWeek"></div>
+      <input class="bare-input" id="todoWeekAdd" placeholder="＋ 随手记一笔，回车加入">
+    </section>
+    <section class="box">
+      <h2>🌱 长期清单 <span class="cnt" id="tlCnt"></span></h2>
+      <div id="todoLong"></div>
+      <input class="bare-input" id="todoLongAdd" placeholder="＋ 收藏一个长期想法…">
+    </section>
+    <div class="rail-foot">
+      <a href="#" id="exportBtn">导出数据</a> · <a href="#" id="importBtn">导入</a>
+      <input type="file" id="importFile" accept="application/json" hidden>
+    </div>
+  </aside>
+</div>
+
+<!-- 目标编辑弹窗 -->
+<div class="mask" id="goalMask" hidden>
+  <div class="modal">
+    <h3 id="goalModalTitle">添加目标</h3>
+    <label>目标名称
+      <input type="text" id="mTitle" placeholder="如：Planner MVP 上线">
+    </label>
+    <label>备注（可选）
+      <input type="text" id="mNote" placeholder="如：目标 11 月 · 当前 20.1%">
+    </label>
+    <label>进度
+      <div class="range-row">
+        <input type="range" id="mProg" min="0" max="100" step="1" value="0">
+        <span class="rv" id="mProgV">0%</span>
+      </div>
+    </label>
+    <div class="m-btns">
+      <button class="danger" id="mDelete" hidden>删除</button>
+      <button id="mCancel">取消</button>
+      <button class="primary" id="mSave">保存</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+/* ================= 工具函数 ================= */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad2 = n => String(n).padStart(2, '0');
+const dkey = d => `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`;
+const addDays = (d, n) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() + n); return x; };
+const mondayOf = d => addDays(d, -((d.getDay() + 6) % 7));
+const DOW = ['一','二','三','四','五','六','日'];
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+function isoWeek(date) {
+  const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+  const dayNum = (d.getUTCDay() + 6) % 7;
+  d.setUTCDate(d.getUTCDate() - dayNum + 3);
+  const firstThu = new Date(Date.UTC(d.getUTCFullYear(), 0, 4));
+  firstThu.setUTCDate(firstThu.getUTCDate() - ((firstThu.getUTCDay() + 6) % 7) + 3);
+  const week = 1 + Math.round((d - firstThu) / 6048e5);
+  return { year: d.getUTCFullYear(), week };
+}
+const weekKeyOf = d => { const w = isoWeek(d); return `${w.year}-W${pad2(w.week)}`; };
+function mondayOfWeekKey(key) {
+  const [y, w] = key.split('-W').map(Number);
+  return addDays(mondayOf(new Date(y, 0, 4)), (w - 1) * 7);
+}
+
+/* ================= 数据 ================= */
+const LS_KEY = 'planner.data.v1';
+let data = loadData();
+
+function loadData() {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (raw) return normalize(JSON.parse(raw));
+  } catch (e) { /* 数据损坏则重置 */ }
+  return normalize({});
+}
+function normalize(d) {
+  return {
+    goals: Array.isArray(d.goals) ? d.goals : [],
+    weeks: d.weeks && typeof d.weeks === 'object' ? d.weeks : {},
+    days: d.days && typeof d.days === 'object' ? d.days : {},
+    todosWeek: d.todosWeek && typeof d.todosWeek === 'object' ? d.todosWeek : {},
+    todosLong: Array.isArray(d.todosLong) ? d.todosLong : [],
+  };
+}
+function save() { localStorage.setItem(LS_KEY, JSON.stringify(data)); }
+
+/* 上周及更早的本周待办，未完成自动滚入本周 */
+function rolloverTodos() {
+  const cur = weekKeyOf(new Date());
+  let changed = false;
+  for (const k of Object.keys(data.todosWeek)) {
+    if (k < cur) {
+      const undone = data.todosWeek[k].filter(t => !t.done);
+      if (undone.length) (data.todosWeek[cur] ||= []).push(...undone);
+      delete data.todosWeek[k];
+      changed = true;
+    }
+  }
+  if (changed) save();
+}
+
+/* ================= 视图状态 ================= */
+const state = { halfOffset: 0, expanded: new Set(), selWeek: weekKeyOf(new Date()) };
+
+function viewedHalf() {
+  const now = new Date();
+  let y = now.getFullYear(), h = now.getMonth() < 6 ? 0 : 1;
+  h += state.halfOffset;
+  while (h > 1) { h -= 2; y++; }
+  while (h < 0) { h += 2; y--; }
+  return {
+    year: y, half: h,
+    label: `${y} ${h === 0 ? '上' : '下'}半年`,
+    start: new Date(y, h * 6, 1),
+    end: new Date(y, h * 6 + 6, 0),
+  };
+}
+function weeksOfHalf(half) {
+  const out = [];
+  let m = mondayOf(half.start);
+  while (m <= half.end) {
+    const days = Array.from({length: 7}, (_, i) => addDays(m, i));
+    out.push({
+      key: weekKeyOf(m),
+      wno: isoWeek(m).week,
+      monday: m,
+      days,
+      range: `${m.getMonth()+1}/${m.getDate()} – ${days[6].getMonth()+1}/${days[6].getDate()}`,
+      month: addDays(m, 3).getMonth(), // 以周四定月份归属
+    });
+    m = addDays(m, 7);
+  }
+  return out;
+}
+
+/* ================= 顶栏 ================= */
+function renderTopbar() {
+  const half = viewedHalf();
+  $('#halfLabel').textContent = half.label;
+  $('#goalHalfLabel').textContent = half.label + '目标';
+  const now = new Date();
+  const curKey = weekKeyOf(now);
+  const weeks = weeksOfHalf(half);
+  const idx = weeks.findIndex(w => w.key === curKey);
+  const wno = isoWeek(now).week;
+  $('#posInfo').innerHTML =
+    `${now.getMonth()+1}月${now.getDate()}日 <b>周${DOW[(now.getDay()+6)%7]}</b>` +
+    `<span class="chip">${now.getMonth()+1}月 · W${wno}</span>` +
+    (idx >= 0 ? `<span style="color:var(--ink-3)">本半年第 ${idx+1}/${weeks.length} 周</span>` : '');
+}
+
+/* ================= 左：周导航 ================= */
+function renderMinimap() {
+  const half = viewedHalf();
+  const curKey = weekKeyOf(new Date());
+  const todayK = dkey(new Date());
+  const curThu = addDays(mondayOf(new Date()), 3);
+  let html = `<div class="mm-year">${half.year}${half.half === 0 ? ' · H1' : ' · H2'}</div>`;
+  html += `<div class="mm-dow">${DOW.map(d => `<span>${d}</span>`).join('')}</div>`;
+  for (let m = half.half * 6; m < half.half * 6 + 6; m++) {
+    const first = new Date(half.year, m, 1);
+    const last = new Date(half.year, m + 1, 0);
+    const isNowMonth = curThu.getMonth() === m && curThu.getFullYear() === half.year;
+    html += `<div class="mm-month${isNowMonth ? ' now' : ''}">
+      <div class="mm-mname">${m + 1}月${isNowMonth ? ' <span class="nowdot">本月</span>' : ''}</div>
+      <div class="mm-grid">`;
+    for (let i = 0; i < (first.getDay() + 6) % 7; i++) html += `<i></i>`;
+    for (let dnum = 1; dnum <= last.getDate(); dnum++) {
+      const d = new Date(half.year, m, dnum);
+      const k = dkey(d);
+      const wk = weekKeyOf(mondayOf(d));
+      const cls = [];
+      if (wk === curKey) cls.push('wk-now');
+      if (wk === state.selWeek) cls.push('wk-sel');
+      if (k === todayK) cls.push('today');
+      if ((data.days[k] || {}).mit) cls.push('f');
+      const mon = mondayOfWeekKey(wk), sun = addDays(mon, 6);
+      html += `<span${cls.length ? ` class="${cls.join(' ')}"` : ''} data-week="${wk}" title="W${isoWeek(d).week} · ${mon.getMonth()+1}/${mon.getDate()}–${sun.getMonth()+1}/${sun.getDate()}">${dnum}</span>`;
+    }
+    html += `</div></div>`;
+  }
+  html += `<div class="mm-anchor"><button id="mmBackNow">⌖ 回到本周</button></div>`;
+  $('#minimap').innerHTML = html;
+}
+
+/* ================= 中：周列表 ================= */
+const weekGoals = key => (data.weeks[key] ||= { goals: [] }).goals;
+
+function goalStats(key) {
+  const g = weekGoals(key);
+  return { total: g.length, done: g.filter(x => x.done).length };
+}
+function mitStats(w) {
+  return w.days.filter(d => (data.days[dkey(d)] || {}).mit).length;
+}
+
+function glineHTML(g, wkey) {
+  return `<div class="gline${g.done ? ' done' : ''}" data-id="${g.id}" data-week="${wkey}">
+    <button class="chk" title="完成/取消">${g.done ? '✓' : ''}</button>
+    <span class="tx" title="点击编辑">${esc(g.text)}</span>
+    <button class="del" title="删除">×</button>
+  </div>`;
+}
+
+function daysPaneHTML(w, { todayK }) {
+  return `<div class="days-pane">` + w.days.map((d, i) => {
+    const k = dkey(d);
+    const mit = (data.days[k] || {}).mit || '';
+    const isToday = k === todayK;
+    const isFuture = k > todayK;
+    const ph = isToday ? '＋ 今天最重要的事' : (isFuture ? '明早填写' : '＋ 补记');
+    return `<div class="dp${isToday ? ' today' : ''}" data-date="${k}">
+      <div class="dh"><span class="dn mono">${d.getDate()}</span><span class="dow">${isToday ? '今天' : DOW[i]}</span></div>
+      <div class="mit${mit ? '' : ' none'}" title="点击编辑">${mit ? esc(mit) : ph}</div>
+    </div>`;
+  }).join('') + `</div>`;
+}
+
+function renderWeeks() {
+  const cont = $('#weeks');
+  const st = cont.scrollTop;
+  const half = viewedHalf();
+  const weeks = weeksOfHalf(half);
+  const now = new Date();
+  const curKey = weekKeyOf(now);
+  const todayK = dkey(now);
+  let html = '';
+
+  for (const w of weeks) {
+    if (w.key < curKey) {
+      // 过去的周：折叠摘要
+      const gs = goalStats(w.key), ms = mitStats(w);
+      const open = state.expanded.has(w.key);
+      html += `<section class="wk-past${w.key === state.selWeek ? ' sel' : ''}" data-key="${w.key}" id="wk-${w.key}">
+        <div class="wk-bar">
+          <span class="wn mono">W${w.wno}</span><span>${esc(w.range)}</span>
+          <span class="${gs.total ? 'ok' : 'dim'}">${gs.total ? `✓ 目标 ${gs.done}/${gs.total}` : '无目标'}</span>
+          <span class="dim">· MIT ${ms}/7</span>
+          <span class="chev">${open ? '收起 ▴' : '展开 ▾'}</span>
+        </div>
+        <div class="wk-detail"${open ? '' : ' hidden'}>
+          <div class="goals-pane">
+            <h4>本周目标</h4>
+            ${weekGoals(w.key).map(g => glineHTML(g, w.key)).join('') || '<div class="empty-hint">没有记录目标</div>'}
+            <input class="gadd-input" data-week="${w.key}" placeholder="＋ 补充目标，回车加入">
+          </div>
+          ${daysPaneHTML(w, { todayK })}
+        </div>
+      </section>`;
+    } else if (w.key === curKey) {
+      // 本周：大卡
+      const gs = goalStats(w.key);
+      let streak = 0;
+      for (let d = new Date(); ; d = addDays(d, -1)) {
+        if ((data.days[dkey(d)] || {}).mit) streak++; else { if (dkey(d) === todayK) continue; break; }
+      }
+      html += `<section class="wk-now${w.key === state.selWeek ? ' sel' : ''}" data-key="${w.key}" id="wk-${w.key}">
+        <div class="wk-now-head">
+          <span class="wn">第 ${w.wno} 周</span>
+          <span class="wr">${esc(w.range)}</span>
+          <span class="badge">本周</span>
+          <span class="prog">周目标 <b>${gs.done}/${gs.total}</b> · MIT 连续 <b>${streak}</b> 天</span>
+        </div>
+        <div class="wk-now-body">
+          <div class="goals-pane">
+            <h4>本周目标</h4>
+            ${weekGoals(w.key).map(g => glineHTML(g, w.key)).join('')}
+            <input class="gadd-input" data-week="${w.key}" placeholder="＋ 添加周目标，回车加入">
+          </div>
+          ${daysPaneHTML(w, { todayK })}
+        </div>
+      </section>`;
+    } else {
+      // 未来周：只看目标
+      const goals = weekGoals(w.key);
+      html += `<section class="wk-next${w.key === state.selWeek ? ' sel' : ''}" data-key="${w.key}" id="wk-${w.key}">
+        <div class="nh"><span class="wn mono">W${w.wno}</span><span class="wr">${esc(w.range)}</span>
+        <span class="nudge">MIT 到那周再记</span></div>
+        <div class="ngoals">
+          ${goals.map(g => `<span class="chip-goal" data-id="${g.id}" data-week="${w.key}">
+            <span class="tx" title="点击编辑">${esc(g.text)}</span><button class="del" title="删除">×</button></span>`).join('')}
+          <input class="nadd-input" data-week="${w.key}" placeholder="＋ 提前规划这周">
+        </div>
+      </section>`;
+    }
+  }
+  cont.innerHTML = html;
+  cont.scrollTop = st;
+}
+
+/* ================= 右栏 ================= */
+const GOAL_COLORS = ['#c2521e', '#66794a', '#b98a1d', '#8a6d3b', '#4a6fa5', '#7c5cbf'];
+
+function renderGoals() {
+  const half = viewedHalf();
+  const list = data.goals.filter(g => g.hy === half.year && g.hh === half.half);
+  const box = $('#goalList');
+  if (!list.length) {
+    box.innerHTML = `<div class="empty-hint">这半年还没有目标。<br>点右上角 ＋ 立一个大的方向吧。</div>`;
+    return;
+  }
+  box.innerHTML = list.map((g, i) => `
+    <div class="goal-mini" data-id="${g.id}" title="点击编辑">
+      <div class="gm-t"><b>${esc(g.title)}</b><span>${g.progress}%</span></div>
+      ${g.note ? `<div class="gm-n">${esc(g.note)}</div>` : ''}
+      <div class="bar"><i style="width:${g.progress}%;background:${GOAL_COLORS[i % GOAL_COLORS.length]}"></i></div>
+    </div>`).join('');
+}
+
+function selWeekInfo() {
+  const wno = +state.selWeek.split('-W')[1];
+  const mon = mondayOfWeekKey(state.selWeek);
+  const sun = addDays(mon, 6);
+  return { key: state.selWeek, wno, range: `${mon.getMonth()+1}/${mon.getDate()}–${sun.getMonth()+1}/${sun.getDate()}` };
+}
+
+function renderTodos() {
+  const info = selWeekInfo();
+  const isCur = info.key === weekKeyOf(new Date());
+  $('#twTitle').textContent = isCur ? '本周待办' : `W${info.wno} 待办`;
+  const rg = $('#twRange');
+  if (isCur) {
+    rg.textContent = ''; rg.classList.remove('link'); rg.title = '';
+  } else {
+    rg.textContent = `${info.range} · ↩ 回到本周`; rg.classList.add('link');
+    rg.title = '点击回到本周待办';
+  }
+  $('#todoWeekAdd').placeholder = isCur ? '＋ 随手记一笔，回车加入' : `＋ 记到 W${info.wno}（${info.range}）`;
+
+  const wkList = data.todosWeek[info.key] ||= [];
+  $('#twCnt').textContent = wkList.filter(t => !t.done).length || '';
+  $('#todoWeek').innerHTML = wkList.length ? wkList.map(t => `
+    <div class="titem${t.done ? ' done' : ''}" data-id="${t.id}">
+      <button class="chk">${t.done ? '✓' : ''}</button>
+      <span class="tx" title="点击编辑">${esc(t.text)}</span>
+      <button class="del" title="删除">×</button>
+    </div>`).join('')
+    : `<div class="empty-hint">${isCur ? '这周想起的、这周要做完的事。' : '那一周没有待办记录。'}</div>`;
+
+  $('#tlCnt').textContent = data.todosLong.filter(t => !t.done).length || '';
+  $('#todoLong').innerHTML = data.todosLong.length ? data.todosLong.map(t => `
+    <div class="titem${t.done ? ' done' : ''}" data-id="${t.id}">
+      <button class="chk">${t.done ? '✓' : ''}</button>
+      <span class="tx" title="点击编辑">${esc(t.text)}</span>
+      <button class="promote" title="排进本周目标">→ 本周</button>
+      <button class="del" title="删除">×</button>
+    </div>`).join('')
+    : `<div class="empty-hint">没有期限的想法库，先放在这里。</div>`;
+}
+
+/* ================= 内联编辑 ================= */
+function inlineEdit(spanEl, current, onSave) {
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.value = current;
+  input.className = spanEl.classList.contains('mit') ? 'mit-input' : 'gedit-input';
+  spanEl.replaceWith(input);
+  input.focus();
+  input.select();
+  let done = false;
+  const commit = (cancel) => {
+    if (done) return; done = true;
+    const v = cancel ? current : input.value.trim();
+    onSave(v);
+  };
+  input.addEventListener('blur', () => commit(false));
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); commit(false); }
+    if (e.key === 'Escape') { commit(true); }
+  });
+}
+
+function refreshWeeks() { renderWeeks(); renderMinimap(); renderTopbar(); }
+
+/* ================= 交互：周区 ================= */
+const weeksEl = $('#weeks');
+
+function selectWeek(key, scroll) {
+  state.selWeek = key;
+  const el = document.getElementById('wk-' + key);
+  if (el && el.classList.contains('wk-past')) state.expanded.add(key);
+  renderMinimap();
+  renderWeeks();
+  renderTodos();
+  if (scroll) {
+    const t = document.getElementById('wk-' + key);
+    if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+}
+
+weeksEl.addEventListener('click', e => {
+  const bar = e.target.closest('.wk-bar');
+  if (bar) {
+    const key = bar.closest('.wk-past').dataset.key;
+    state.expanded.has(key) ? state.expanded.delete(key) : state.expanded.add(key);
+    state.selWeek = key;
+    renderMinimap(); renderWeeks(); renderTodos();
+    return;
+  }
+  const nh = e.target.closest('.wk-now-head, .wk-next .nh');
+  if (nh) {
+    selectWeek(nh.closest('section').dataset.key, false);
+    return;
+  }
+  const chk = e.target.closest('.chk');
+  if (chk) {
+    const gl = chk.closest('.gline');
+    const g = weekGoals(gl.dataset.week).find(x => x.id === gl.dataset.id);
+    if (g) { g.done = !g.done; save(); refreshWeeks(); }
+    return;
+  }
+  const del = e.target.closest('.del');
+  if (del) {
+    const holder = del.closest('[data-week]');
+    const arr = weekGoals(holder.dataset.week);
+    const i = arr.findIndex(x => x.id === holder.dataset.id);
+    if (i >= 0) { arr.splice(i, 1); save(); refreshWeeks(); }
+    return;
+  }
+  const tx = e.target.closest('.gline .tx, .chip-goal .tx');
+  if (tx) {
+    const holder = tx.closest('[data-week]');
+    const g = weekGoals(holder.dataset.week).find(x => x.id === holder.dataset.id);
+    if (!g) return;
+    inlineEdit(tx, g.text, v => {
+      if (v) g.text = v; else if (!g.text) weekGoals(holder.dataset.week).splice(weekGoals(holder.dataset.week).indexOf(g), 1);
+      save(); refreshWeeks();
+    });
+    return;
+  }
+  const mit = e.target.closest('.dp .mit');
+  if (mit) {
+    const k = mit.closest('.dp').dataset.date;
+    const cur = (data.days[k] || {}).mit || '';
+    inlineEdit(mit, cur, v => {
+      if (v) data.days[k] = { mit: v }; else delete data.days[k];
+      save(); refreshWeeks(); renderTodos();
+    });
+  }
+});
+
+weeksEl.addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  const t = e.target;
+  if (t.classList.contains('gadd-input') || t.classList.contains('nadd-input')) {
+    const v = t.value.trim();
+    if (!v) return;
+    weekGoals(t.dataset.week).push({ id: uid(), text: v, done: false });
+    save(); refreshWeeks();
+  }
+});
+
+/* ================= 交互：导航 ================= */
+$('#minimap').addEventListener('click', e => {
+  if (e.target.id === 'mmBackNow') { backToNow(); return; }
+  const cell = e.target.closest('.mm-grid span[data-week]');
+  if (!cell) return;
+  selectWeek(cell.dataset.week, true);
+});
+
+function backToNow() {
+  state.halfOffset = 0;
+  state.selWeek = weekKeyOf(new Date());
+  renderAll();
+  const el = document.getElementById('wk-' + state.selWeek);
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+$('#backNow').addEventListener('click', backToNow);
+$('#halfPrev').addEventListener('click', () => { state.halfOffset--; state.selWeek = weekKeyOf(new Date()); renderAll(); });
+$('#halfNext').addEventListener('click', () => { state.halfOffset++; state.selWeek = weekKeyOf(new Date()); renderAll(); });
+
+$('#twRange').addEventListener('click', () => {
+  const cur = weekKeyOf(new Date());
+  if (state.selWeek !== cur) selectWeek(cur, false);
+});
+
+/* ================= 交互：右栏 ================= */
+const railEl = document.querySelector('.rail');
+
+railEl.addEventListener('click', e => {
+  const gm = e.target.closest('.goal-mini');
+  if (gm) { openGoalModal(gm.dataset.id); return; }
+
+  const chk = e.target.closest('.titem .chk');
+  if (chk) {
+    const item = chk.closest('.titem');
+    const arr = item.closest('#todoWeek') ? data.todosWeek[state.selWeek] : data.todosLong;
+    const t = arr.find(x => x.id === item.dataset.id);
+    if (t) { t.done = !t.done; save(); renderTodos(); }
+    return;
+  }
+  const promote = e.target.closest('.promote');
+  if (promote) {
+    const item = promote.closest('.titem');
+    const i = data.todosLong.findIndex(x => x.id === item.dataset.id);
+    if (i >= 0) {
+      const [t] = data.todosLong.splice(i, 1);
+      weekGoals(weekKeyOf(new Date())).push({ id: uid(), text: t.text, done: false });
+      save(); renderTodos(); refreshWeeks();
+      toast('已排进本周目标');
+    }
+    return;
+  }
+  const del = e.target.closest('.titem .del');
+  if (del) {
+    const item = del.closest('.titem');
+    const arr = item.closest('#todoWeek') ? data.todosWeek[state.selWeek] : data.todosLong;
+    const i = arr.findIndex(x => x.id === item.dataset.id);
+    if (i >= 0) { arr.splice(i, 1); save(); renderTodos(); }
+    return;
+  }
+  const tx = e.target.closest('.titem .tx');
+  if (tx) {
+    const item = tx.closest('.titem');
+    const arr = item.closest('#todoWeek') ? data.todosWeek[state.selWeek] : data.todosLong;
+    const t = arr.find(x => x.id === item.dataset.id);
+    if (!t) return;
+    inlineEdit(tx, t.text, v => { if (v) t.text = v; save(); renderTodos(); });
+  }
+});
+
+$('#todoWeekAdd').addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  const v = e.target.value.trim(); if (!v) return;
+  (data.todosWeek[state.selWeek] ||= []).push({ id: uid(), text: v, done: false });
+  e.target.value = ''; save(); renderTodos();
+});
+$('#todoLongAdd').addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  const v = e.target.value.trim(); if (!v) return;
+  data.todosLong.push({ id: uid(), text: v, done: false });
+  e.target.value = ''; save(); renderTodos();
+});
+
+/* ================= 目标弹窗 ================= */
+let editingGoalId = null;
+
+function openGoalModal(id) {
+  editingGoalId = id || null;
+  const g = id ? data.goals.find(x => x.id === id) : null;
+  $('#goalModalTitle').textContent = g ? '编辑目标' : '添加目标';
+  $('#mTitle').value = g ? g.title : '';
+  $('#mNote').value = g ? (g.note || '') : '';
+  $('#mProg').value = g ? g.progress : 0;
+  $('#mProgV').textContent = (g ? g.progress : 0) + '%';
+  $('#mDelete').hidden = !g;
+  $('#goalMask').hidden = false;
+  $('#mTitle').focus();
+}
+$('#goalAdd').addEventListener('click', () => openGoalModal(null));
+$('#mProg').addEventListener('input', e => { $('#mProgV').textContent = e.target.value + '%'; });
+$('#mCancel').addEventListener('click', () => { $('#goalMask').hidden = true; });
+$('#goalMask').addEventListener('click', e => { if (e.target === e.currentTarget) $('#goalMask').hidden = true; });
+$('#mSave').addEventListener('click', () => {
+  const title = $('#mTitle').value.trim();
+  if (!title) { $('#mTitle').focus(); return; }
+  const half = viewedHalf();
+  if (editingGoalId) {
+    const g = data.goals.find(x => x.id === editingGoalId);
+    if (g) { g.title = title; g.note = $('#mNote').value.trim(); g.progress = +$('#mProg').value; }
+  } else {
+    data.goals.push({ id: uid(), title, note: $('#mNote').value.trim(), progress: +$('#mProg').value, hy: half.year, hh: half.half });
+  }
+  save(); renderGoals();
+  $('#goalMask').hidden = true;
+});
+$('#mDelete').addEventListener('click', () => {
+  if (!editingGoalId) return;
+  if (!confirm('确定删除这个目标？')) return;
+  data.goals = data.goals.filter(x => x.id !== editingGoalId);
+  save(); renderGoals();
+  $('#goalMask').hidden = true;
+});
+
+/* ================= 导入导出 ================= */
+$('#exportBtn').addEventListener('click', e => {
+  e.preventDefault();
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  const n = new Date();
+  a.href = URL.createObjectURL(blob);
+  a.download = `planner-${n.getFullYear()}${pad2(n.getMonth()+1)}${pad2(n.getDate())}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+$('#importBtn').addEventListener('click', e => { e.preventDefault(); $('#importFile').click(); });
+$('#importFile').addEventListener('change', e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      data = normalize(JSON.parse(r.result));
+      save(); renderAll();
+      toast('导入成功');
+    } catch (err) { toast('导入失败：文件格式不对'); }
+    e.target.value = '';
+  };
+  r.readAsText(f);
+});
+
+/* ================= 提示条 ================= */
+let toastTimer = null;
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2000);
+}
+
+/* ================= 启动 ================= */
+function renderAll() {
+  renderTopbar();
+  renderMinimap();
+  renderWeeks();
+  renderGoals();
+  renderTodos();
+}
+rolloverTodos();
+renderAll();
+requestAnimationFrame(() => {
+  const el = document.getElementById('wk-' + weekKeyOf(new Date()));
+  if (el) el.scrollIntoView({ block: 'start' });
+});
+</script>
+</body>
+</html>

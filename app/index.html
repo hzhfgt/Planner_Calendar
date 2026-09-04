@@ -72,21 +72,21 @@
   .mm-dow { display: grid; grid-template-columns: repeat(7,1fr); margin-bottom: 4px; padding: 0 2px; }
   .mm-dow span { text-align: center; font-size: 9px; color: var(--ink-3); }
   .mm-grid { display: grid; grid-template-columns: repeat(7,1fr); }
-  .mm-grid i, .mm-grid span {
+  .mm-grid i, .mm-grid button {
     display: flex; align-items: center; justify-content: center;
     height: 21px; font-size: 10px; font-style: normal; color: var(--ink-2);
     border-radius: 4px; position: relative;
   }
-  .mm-grid span { cursor: pointer; }
-  .mm-grid span:hover { background: var(--panel-2); }
-  .mm-grid span.f::after {
+  .mm-grid button { cursor: pointer; border: 0; background: none; min-width: 0; }
+  .mm-grid button:hover { background: var(--panel-2); }
+  .mm-grid button.f::after {
     content: ""; position: absolute; bottom: 1.5px;
     width: 3px; height: 3px; border-radius: 50%; background: var(--gold);
   }
-  .mm-grid span.wk-now { background: var(--accent-soft); border-radius: 3px; }
-  .mm-grid span.wk-sel { box-shadow: inset 0 0 0 1.5px var(--gold); }
-  .mm-grid span.today { background: var(--accent); color: #fff; font-weight: 700; }
-  .mm-grid span.today::after { background: #fff; }
+  .mm-grid button.current-week { background: var(--accent-soft); border-radius: 3px; }
+  .mm-grid button.wk-sel { box-shadow: inset 0 0 0 1.5px var(--gold); }
+  .mm-grid button.today { background: var(--accent); color: #fff; font-weight: 700; }
+  .mm-grid button.today::after { background: #fff; }
   .mm-anchor { margin-top: 4px; text-align: center; }
   .mm-anchor button { border: none; background: none; font-size: 11px; color: var(--accent); }
   .mm-anchor button:hover { text-decoration: underline; }
@@ -127,6 +127,13 @@
   .goals-pane h4 { font-size: 11px; letter-spacing: 2px; color: var(--olive); font-weight: 700; margin-bottom: 6px; }
   .gline { display: flex; gap: 8px; align-items: flex-start; padding: 6px 4px; font-size: 13px; line-height: 1.5; border-radius: 7px; }
   .gline:hover { background: #f3efe2; }
+  .gline.reorderable { touch-action: none; }
+  .gline.dragging {
+    position: relative; z-index: 2; background: var(--accent-soft); opacity: .72;
+    box-shadow: 0 2px 8px rgba(44,40,35,.14);
+  }
+  .gline.dragging, .gline.dragging .tx { cursor: grabbing; }
+  .goals-pane.reordering { user-select: none; }
   .gline .chk {
     width: 14px; height: 14px; margin-top: 3px; flex: none; padding: 0;
     border: 1.5px solid #c8c2b0; border-radius: 5px; background: none;
@@ -138,7 +145,7 @@
   .gline .del { border: none; background: none; color: var(--ink-3); font-size: 13px; padding: 0 3px; opacity: 0; flex: none; }
   .gline:hover .del { opacity: 1; }
   .gline .del:hover { color: #b3402a; }
-  .gline .gedit-input, .mit-input {
+  .gedit-input, .mit-input {
     width: 100%; border: 1px solid var(--accent); border-radius: 6px; background: #fff;
     font-size: 12.5px; padding: 3px 7px; color: var(--ink);
   }
@@ -148,7 +155,7 @@
   }
   .gadd-input::placeholder { color: var(--ink-3); }
 
-  .days-pane { display: grid; grid-template-columns: repeat(7, 1fr); }
+  .days-pane { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); min-width: 0; }
   .dp { padding: 11px 9px 12px; border-right: 1px solid var(--line); min-height: 96px; }
   .dp:last-child { border-right: none; }
   .dp .dh { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
@@ -267,6 +274,65 @@
     font-size: 12.5px; opacity: 0; transition: .25s; pointer-events: none; z-index: 200;
   }
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  button:focus-visible, input:focus-visible, a:focus-visible {
+    outline: 2px solid var(--accent); outline-offset: 3px;
+  }
+  .tx, .mit, .goal-mini, .wk-bar, .wk-now-head, .wk-next .nh {
+    border: none; background: none; color: inherit; text-align: left; font: inherit;
+  }
+  .tx, .mit, .gm-t b, .gm-n { overflow-wrap: anywhere; min-width: 0; }
+  .tx { padding: 0; }
+  .mit, .wk-bar, .wk-now-head, .wk-next .nh { width: 100%; }
+  .goal-mini { display: block; width: 100%; margin-left: 0; margin-right: 0; }
+  .gm-n, .bar { display: block; }
+  .wk-now-head, .wk-next .nh, .wk-bar, .box h2 { flex-wrap: wrap; }
+  .wk-detail, .wk-now-body { grid-template-columns: 250px minmax(0, 1fr); }
+  .dp, .goals-pane, .rail, .weeks, .box { min-width: 0; }
+  .gedit-input { flex: 1; min-width: 0; }
+  .gline:focus-within .del, .chip-goal:focus-within .del,
+  .titem:focus-within .del, .titem:focus-within .promote { opacity: 1; }
+  .cnt.link { border: 0; }
+  .modal { width: min(340px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; }
+  .toast { max-width: calc(100vw - 24px); overflow-wrap: anywhere; }
+  .save-error {
+    position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 210;
+    padding: 12px 16px; background: #fff0ec; color: #922e20; border: 1px solid #ce8778;
+    border-radius: 8px; display: flex; align-items: center; gap: 12px;
+  }
+  .save-error span { flex: 1; overflow-wrap: anywhere; }
+  .save-error button { border: 1px solid currentColor; background: none; color: inherit; padding: 5px 10px; }
+  #calendarToggle { display: none; }
+  @media (max-width: 1180px) {
+    .wk-detail, .wk-now-body { grid-template-columns: minmax(0, 1fr); }
+    .goals-pane { border-right: none; border-bottom: 1px solid var(--line); }
+    .wk-now-head { padding: 12px 16px; }
+    .wk-now-head .wn { font-size: 18px; }
+  }
+  @media (max-width: 900px) {
+    body { height: auto; min-height: 100dvh; overflow: auto; }
+    .topbar { height: auto; min-height: 88px; padding: 10px 12px; gap: 8px 12px; flex-wrap: wrap; }
+    .topbar .pos { order: 3; width: 100%; font-size: 11px; }
+    .half-switch { margin-left: auto; }
+    .half-switch button { width: 28px; height: 28px; }
+    .ghost-btn { margin-left: 0; padding: 5px 8px; }
+    #calendarToggle { display: inline-block; }
+    .layout { display: flex; flex-direction: column; height: auto; padding: 12px; gap: 12px; }
+    .minimap { display: none; max-height: 55dvh; }
+    .calendar-open .minimap { display: block; }
+    .weeks { height: 68dvh; min-height: 360px; padding: 0 2px 20px 0; }
+    .rail { overflow: visible; }
+    .days-pane { grid-template-columns: minmax(0, 1fr); }
+    .dp { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 10px; min-height: 42px; border-right: 0; border-bottom: 1px solid var(--line); padding: 9px 12px; }
+    .dp .dh { margin: 0; align-items: center; }
+    .dp:last-child { border-bottom: 0; }
+    .wk-now-head { gap: 8px; }
+    .wk-now-head .prog { flex-basis: 100%; }
+    .wk-next .nudge { display: none; }
+    .chip-goal, .nadd-input { max-width: 100%; }
+    .gline .del, .chip-goal .del, .titem .del, .titem .promote { opacity: 1; }
+    .save-error { align-items: flex-start; }
+  }
 </style>
 </head>
 <body>
@@ -274,12 +340,13 @@
 <header class="topbar">
   <div class="logo">拾光<span>·</span>计划</div>
   <div class="half-switch">
-    <button id="halfPrev" title="上一个半年">‹</button>
+    <button id="halfPrev" title="上一个半年" aria-label="上一个半年">‹</button>
     <span class="hl" id="halfLabel"></span>
-    <button id="halfNext" title="下一个半年">›</button>
+    <button id="halfNext" title="下一个半年" aria-label="下一个半年">›</button>
   </div>
   <div class="pos" id="posInfo"></div>
   <button class="ghost-btn" id="backNow">⌖ 回到本周</button>
+  <button class="ghost-btn" id="calendarToggle" aria-expanded="false" aria-controls="minimap">选择周</button>
 </header>
 
 <div class="layout">
@@ -287,18 +354,18 @@
   <main class="weeks" id="weeks"></main>
   <aside class="rail">
     <section class="box">
-      <h2>🎯 <span id="goalHalfLabel"></span><button class="mini-add" id="goalAdd" title="添加目标">＋</button></h2>
+      <h2>🎯 <span id="goalHalfLabel"></span><button class="mini-add" id="goalAdd" title="添加目标" aria-label="添加半年目标">＋</button></h2>
       <div id="goalList"></div>
     </section>
     <section class="box">
-      <h2>⏱ <span id="twTitle">本周待办</span> <span class="cnt" id="twRange"></span> <span class="cnt" id="twCnt"></span></h2>
+      <h2>⏱ <span id="twTitle">本周待办</span> <button class="cnt" id="twRange" hidden></button> <span class="cnt" id="twCnt"></span></h2>
       <div id="todoWeek"></div>
-      <input class="bare-input" id="todoWeekAdd" placeholder="＋ 随手记一笔，回车加入">
+      <input class="bare-input" id="todoWeekAdd" aria-label="添加所选周待办" placeholder="＋ 随手记一笔，回车加入">
     </section>
     <section class="box">
       <h2>🌱 长期清单 <span class="cnt" id="tlCnt"></span></h2>
       <div id="todoLong"></div>
-      <input class="bare-input" id="todoLongAdd" placeholder="＋ 收藏一个长期想法…">
+      <input class="bare-input" id="todoLongAdd" aria-label="添加长期清单事项" placeholder="＋ 收藏一个长期想法…">
     </section>
     <div class="rail-foot">
       <a href="#" id="exportBtn">导出数据</a> · <a href="#" id="importBtn">导入</a>
@@ -309,7 +376,7 @@
 
 <!-- 目标编辑弹窗 -->
 <div class="mask" id="goalMask" hidden>
-  <div class="modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="goalModalTitle">
     <h3 id="goalModalTitle">添加目标</h3>
     <label>目标名称
       <input type="text" id="mTitle" placeholder="如：Planner MVP 上线">
@@ -331,74 +398,39 @@
   </div>
 </div>
 
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="save-error" id="saveError" role="alert" hidden><span id="saveErrorText"></span><button id="retrySave">重试</button></div>
 
+<script src="planner-core.js"></script>
 <script>
 'use strict';
 /* ================= 工具函数 ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const pad2 = n => String(n).padStart(2, '0');
-const dkey = d => `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`;
-const addDays = (d, n) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() + n); return x; };
-const mondayOf = d => addDays(d, -((d.getDay() + 6) % 7));
+const { LS_KEY, pad2, dkey, addDays, mondayOf, isoWeek, weekKeyOf, mondayOfWeekKey,
+  emptyData, normalize, clone, same, composing, inputValueAfterSave,
+  resolveWeekTarget, assertUnchanged, moveItemById, syncDateState, Store } = PlannerCore;
 const DOW = ['一','二','三','四','五','六','日'];
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
-function isoWeek(date) {
-  const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
-  const dayNum = (d.getUTCDay() + 6) % 7;
-  d.setUTCDate(d.getUTCDate() - dayNum + 3);
-  const firstThu = new Date(Date.UTC(d.getUTCFullYear(), 0, 4));
-  firstThu.setUTCDate(firstThu.getUTCDate() - ((firstThu.getUTCDay() + 6) % 7) + 3);
-  const week = 1 + Math.round((d - firstThu) / 6048e5);
-  return { year: d.getUTCFullYear(), week };
-}
-const weekKeyOf = d => { const w = isoWeek(d); return `${w.year}-W${pad2(w.week)}`; };
-function mondayOfWeekKey(key) {
-  const [y, w] = key.split('-W').map(Number);
-  return addDays(mondayOf(new Date(y, 0, 4)), (w - 1) * 7);
-}
-
 /* ================= 数据 ================= */
-const LS_KEY = 'planner.data.v1';
-let data = loadData();
-
-function loadData() {
-  try {
-    const raw = localStorage.getItem(LS_KEY);
-    if (raw) return normalize(JSON.parse(raw));
-  } catch (e) { /* 数据损坏则重置 */ }
-  return normalize({});
-}
-function normalize(d) {
-  return {
-    goals: Array.isArray(d.goals) ? d.goals : [],
-    weeks: d.weeks && typeof d.weeks === 'object' ? d.weeks : {},
-    days: d.days && typeof d.days === 'object' ? d.days : {},
-    todosWeek: d.todosWeek && typeof d.todosWeek === 'object' ? d.todosWeek : {},
-    todosLong: Array.isArray(d.todosLong) ? d.todosLong : [],
-  };
-}
-function save() { localStorage.setItem(LS_KEY, JSON.stringify(data)); }
-
-/* 上周及更早的本周待办，未完成自动滚入本周 */
-function rolloverTodos() {
-  const cur = weekKeyOf(new Date());
-  let changed = false;
-  for (const k of Object.keys(data.todosWeek)) {
-    if (k < cur) {
-      const undone = data.todosWeek[k].filter(t => !t.done);
-      if (undone.length) (data.todosWeek[cur] ||= []).push(...undone);
-      delete data.todosWeek[k];
-      changed = true;
-    }
-  }
-  if (changed) save();
-}
+const store = new Store({
+  getItem: key => localStorage.getItem(key),
+  setItem: (key, value) => localStorage.setItem(key, value),
+  removeItem: key => localStorage.removeItem(key),
+}, navigator.locks);
+let data = emptyData();
+let pendingWrites = 0;
+let retryOperation = null;
+let activeEditor = null;
+let pointerDown = false;
+let composingInput = null;
+let renderPending = false;
+const drafts = new Map();
 
 /* ================= 视图状态 ================= */
-const state = { halfOffset: 0, expanded: new Set(), selWeek: weekKeyOf(new Date()) };
+const state = { halfOffset: 0, expanded: new Set(), selWeek: weekKeyOf(new Date()), followNow: true,
+  today: dkey(new Date()), calendarFocus: dkey(new Date()) };
 
 function viewedHalf() {
   const now = new Date();
@@ -452,13 +484,13 @@ function renderMinimap() {
   const half = viewedHalf();
   const curKey = weekKeyOf(new Date());
   const todayK = dkey(new Date());
-  const curThu = addDays(mondayOf(new Date()), 3);
+  const today = new Date();
   let html = `<div class="mm-year">${half.year}${half.half === 0 ? ' · H1' : ' · H2'}</div>`;
   html += `<div class="mm-dow">${DOW.map(d => `<span>${d}</span>`).join('')}</div>`;
   for (let m = half.half * 6; m < half.half * 6 + 6; m++) {
     const first = new Date(half.year, m, 1);
     const last = new Date(half.year, m + 1, 0);
-    const isNowMonth = curThu.getMonth() === m && curThu.getFullYear() === half.year;
+    const isNowMonth = today.getMonth() === m && today.getFullYear() === half.year;
     html += `<div class="mm-month${isNowMonth ? ' now' : ''}">
       <div class="mm-mname">${m + 1}月${isNowMonth ? ' <span class="nowdot">本月</span>' : ''}</div>
       <div class="mm-grid">`;
@@ -468,12 +500,13 @@ function renderMinimap() {
       const k = dkey(d);
       const wk = weekKeyOf(mondayOf(d));
       const cls = [];
-      if (wk === curKey) cls.push('wk-now');
+      if (wk === curKey) cls.push('current-week');
       if (wk === state.selWeek) cls.push('wk-sel');
       if (k === todayK) cls.push('today');
       if ((data.days[k] || {}).mit) cls.push('f');
       const mon = mondayOfWeekKey(wk), sun = addDays(mon, 6);
-      html += `<span${cls.length ? ` class="${cls.join(' ')}"` : ''} data-week="${wk}" title="W${isoWeek(d).week} · ${mon.getMonth()+1}/${mon.getDate()}–${sun.getMonth()+1}/${sun.getDate()}">${dnum}</span>`;
+      const focusDay = state.calendarFocus >= dkey(half.start) && state.calendarFocus <= dkey(half.end) ? state.calendarFocus : dkey(half.start);
+      html += `<button class="${cls.join(' ')}" data-week="${wk}" data-date="${k}" data-focus="calendar:${k}" tabindex="${k === focusDay ? 0 : -1}" aria-label="${k}，第 ${isoWeek(d).week} 周"${k === todayK ? ' aria-current="date"' : ''} title="W${isoWeek(d).week} · ${mon.getMonth()+1}/${mon.getDate()}–${sun.getMonth()+1}/${sun.getDate()}">${dnum}</button>`;
     }
     html += `</div></div>`;
   }
@@ -482,7 +515,10 @@ function renderMinimap() {
 }
 
 /* ================= 中：周列表 ================= */
-const weekGoals = key => (data.weeks[key] ||= { goals: [] }).goals;
+const weekGoals = key => data.weeks[key]?.goals || [];
+const mutableWeekGoals = (snapshot, key) => (snapshot.weeks[key] ||= { goals: [] }).goals;
+const focusAttr = key => `data-focus="${esc(key)}"`;
+const checkHTML = (item, key) => `<button class="chk" role="checkbox" aria-checked="${item.done}" aria-label="完成：${esc(item.text)}" title="完成/取消" ${focusAttr(key)}>${item.done ? '✓' : ''}</button>`;
 
 function goalStats(key) {
   const g = weekGoals(key);
@@ -492,11 +528,11 @@ function mitStats(w) {
   return w.days.filter(d => (data.days[dkey(d)] || {}).mit).length;
 }
 
-function glineHTML(g, wkey) {
-  return `<div class="gline${g.done ? ' done' : ''}" data-id="${g.id}" data-week="${wkey}">
-    <button class="chk" title="完成/取消">${g.done ? '✓' : ''}</button>
-    <span class="tx" title="点击编辑">${esc(g.text)}</span>
-    <button class="del" title="删除">×</button>
+function glineHTML(g, wkey, reorderable = false) {
+  return `<div class="gline${g.done ? ' done' : ''}${reorderable ? ' reorderable' : ''}" data-id="${esc(g.id)}" data-week="${wkey}">
+    ${checkHTML(g, `goal:${wkey}:${g.id}:check`)}
+    <button class="tx" aria-label="${reorderable ? '点击编辑，按住拖动排序' : '编辑目标'}：${esc(g.text)}"${reorderable ? ' aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"' : ''} ${focusAttr(`goal:${wkey}:${g.id}:edit`)}>${esc(g.text)}</button>
+    <button class="del" title="删除" aria-label="删除目标：${esc(g.text)}" ${focusAttr(`goal:${wkey}:${g.id}:delete`)}>×</button>
   </div>`;
 }
 
@@ -509,7 +545,7 @@ function daysPaneHTML(w, { todayK }) {
     const ph = isToday ? '＋ 今天最重要的事' : (isFuture ? '明早填写' : '＋ 补记');
     return `<div class="dp${isToday ? ' today' : ''}" data-date="${k}">
       <div class="dh"><span class="dn mono">${d.getDate()}</span><span class="dow">${isToday ? '今天' : DOW[i]}</span></div>
-      <div class="mit${mit ? '' : ' none'}" title="点击编辑">${mit ? esc(mit) : ph}</div>
+      <button class="mit${mit ? '' : ' none'}" aria-label="编辑 ${k} 最重要的事" ${focusAttr(`mit:${k}`)}>${mit ? esc(mit) : ph}</button>
     </div>`;
   }).join('') + `</div>`;
 }
@@ -530,17 +566,17 @@ function renderWeeks() {
       const gs = goalStats(w.key), ms = mitStats(w);
       const open = state.expanded.has(w.key);
       html += `<section class="wk-past${w.key === state.selWeek ? ' sel' : ''}" data-key="${w.key}" id="wk-${w.key}">
-        <div class="wk-bar">
+        <button class="wk-bar" aria-expanded="${open}" aria-controls="detail-${w.key}" ${focusAttr(`week:${w.key}`)}>
           <span class="wn mono">W${w.wno}</span><span>${esc(w.range)}</span>
           <span class="${gs.total ? 'ok' : 'dim'}">${gs.total ? `✓ 目标 ${gs.done}/${gs.total}` : '无目标'}</span>
           <span class="dim">· MIT ${ms}/7</span>
           <span class="chev">${open ? '收起 ▴' : '展开 ▾'}</span>
-        </div>
-        <div class="wk-detail"${open ? '' : ' hidden'}>
+        </button>
+        <div class="wk-detail" id="detail-${w.key}"${open ? '' : ' hidden'}>
           <div class="goals-pane">
             <h4>本周目标</h4>
             ${weekGoals(w.key).map(g => glineHTML(g, w.key)).join('') || '<div class="empty-hint">没有记录目标</div>'}
-            <input class="gadd-input" data-week="${w.key}" placeholder="＋ 补充目标，回车加入">
+            <input class="gadd-input" data-week="${w.key}" ${focusAttr(`add:${w.key}`)} aria-label="添加 W${w.wno} 周目标" placeholder="＋ 补充目标，回车加入">
           </div>
           ${daysPaneHTML(w, { todayK })}
         </div>
@@ -553,17 +589,17 @@ function renderWeeks() {
         if ((data.days[dkey(d)] || {}).mit) streak++; else { if (dkey(d) === todayK) continue; break; }
       }
       html += `<section class="wk-now${w.key === state.selWeek ? ' sel' : ''}" data-key="${w.key}" id="wk-${w.key}">
-        <div class="wk-now-head">
+        <button class="wk-now-head" ${focusAttr(`week:${w.key}`)} aria-label="选择第 ${w.wno} 周">
           <span class="wn">第 ${w.wno} 周</span>
           <span class="wr">${esc(w.range)}</span>
           <span class="badge">本周</span>
           <span class="prog">周目标 <b>${gs.done}/${gs.total}</b> · MIT 连续 <b>${streak}</b> 天</span>
-        </div>
+        </button>
         <div class="wk-now-body">
           <div class="goals-pane">
             <h4>本周目标</h4>
-            ${weekGoals(w.key).map(g => glineHTML(g, w.key)).join('')}
-            <input class="gadd-input" data-week="${w.key}" placeholder="＋ 添加周目标，回车加入">
+            ${weekGoals(w.key).map(g => glineHTML(g, w.key, true)).join('')}
+            <input class="gadd-input" data-week="${w.key}" ${focusAttr(`add:${w.key}`)} aria-label="添加 W${w.wno} 周目标" placeholder="＋ 添加周目标，回车加入">
           </div>
           ${daysPaneHTML(w, { todayK })}
         </div>
@@ -572,12 +608,12 @@ function renderWeeks() {
       // 未来周：只看目标
       const goals = weekGoals(w.key);
       html += `<section class="wk-next${w.key === state.selWeek ? ' sel' : ''}" data-key="${w.key}" id="wk-${w.key}">
-        <div class="nh"><span class="wn mono">W${w.wno}</span><span class="wr">${esc(w.range)}</span>
-        <span class="nudge">MIT 到那周再记</span></div>
+        <button class="nh" ${focusAttr(`week:${w.key}`)} aria-label="选择第 ${w.wno} 周"><span class="wn mono">W${w.wno}</span><span class="wr">${esc(w.range)}</span>
+        <span class="nudge">MIT 到那周再记</span></button>
         <div class="ngoals">
-          ${goals.map(g => `<span class="chip-goal" data-id="${g.id}" data-week="${w.key}">
-            <span class="tx" title="点击编辑">${esc(g.text)}</span><button class="del" title="删除">×</button></span>`).join('')}
-          <input class="nadd-input" data-week="${w.key}" placeholder="＋ 提前规划这周">
+          ${goals.map(g => `<span class="chip-goal" data-id="${esc(g.id)}" data-week="${w.key}">
+            <button class="tx" aria-label="编辑目标：${esc(g.text)}" ${focusAttr(`goal:${w.key}:${g.id}:edit`)}>${esc(g.text)}</button><button class="del" title="删除" aria-label="删除目标：${esc(g.text)}" ${focusAttr(`goal:${w.key}:${g.id}:delete`)}>×</button></span>`).join('')}
+          <input class="nadd-input" data-week="${w.key}" ${focusAttr(`add:${w.key}`)} aria-label="添加 W${w.wno} 周目标" placeholder="＋ 提前规划这周">
         </div>
       </section>`;
     }
@@ -598,11 +634,11 @@ function renderGoals() {
     return;
   }
   box.innerHTML = list.map((g, i) => `
-    <div class="goal-mini" data-id="${g.id}" title="点击编辑">
-      <div class="gm-t"><b>${esc(g.title)}</b><span>${g.progress}%</span></div>
-      ${g.note ? `<div class="gm-n">${esc(g.note)}</div>` : ''}
-      <div class="bar"><i style="width:${g.progress}%;background:${GOAL_COLORS[i % GOAL_COLORS.length]}"></i></div>
-    </div>`).join('');
+    <button class="goal-mini" data-id="${esc(g.id)}" ${focusAttr(`half-goal:${g.id}`)} aria-label="编辑半年目标：${esc(g.title)}">
+      <span class="gm-t"><b>${esc(g.title)}</b><span>${g.progress}%</span></span>
+      ${g.note ? `<span class="gm-n">${esc(g.note)}</span>` : ''}
+      <span class="bar"><i style="width:${g.progress}%;background:${GOAL_COLORS[i % GOAL_COLORS.length]}"></i></span>
+    </button>`).join('');
 }
 
 function selWeekInfo() {
@@ -617,6 +653,7 @@ function renderTodos() {
   const isCur = info.key === weekKeyOf(new Date());
   $('#twTitle').textContent = isCur ? '本周待办' : `W${info.wno} 待办`;
   const rg = $('#twRange');
+  rg.hidden = isCur;
   if (isCur) {
     rg.textContent = ''; rg.classList.remove('link'); rg.title = '';
   } else {
@@ -625,301 +662,550 @@ function renderTodos() {
   }
   $('#todoWeekAdd').placeholder = isCur ? '＋ 随手记一笔，回车加入' : `＋ 记到 W${info.wno}（${info.range}）`;
 
-  const wkList = data.todosWeek[info.key] ||= [];
+  const wkList = data.todosWeek[info.key] || [];
   $('#twCnt').textContent = wkList.filter(t => !t.done).length || '';
   $('#todoWeek').innerHTML = wkList.length ? wkList.map(t => `
-    <div class="titem${t.done ? ' done' : ''}" data-id="${t.id}">
-      <button class="chk">${t.done ? '✓' : ''}</button>
-      <span class="tx" title="点击编辑">${esc(t.text)}</span>
-      <button class="del" title="删除">×</button>
+    <div class="titem${t.done ? ' done' : ''}" data-id="${esc(t.id)}">
+      ${checkHTML(t, `todo:${t.id}:check`)}
+      <button class="tx" aria-label="编辑待办：${esc(t.text)}" ${focusAttr(`todo:${t.id}:edit`)}>${esc(t.text)}</button>
+      <button class="del" title="删除" aria-label="删除待办：${esc(t.text)}" ${focusAttr(`todo:${t.id}:delete`)}>×</button>
     </div>`).join('')
     : `<div class="empty-hint">${isCur ? '这周想起的、这周要做完的事。' : '那一周没有待办记录。'}</div>`;
 
   $('#tlCnt').textContent = data.todosLong.filter(t => !t.done).length || '';
   $('#todoLong').innerHTML = data.todosLong.length ? data.todosLong.map(t => `
-    <div class="titem${t.done ? ' done' : ''}" data-id="${t.id}">
-      <button class="chk">${t.done ? '✓' : ''}</button>
-      <span class="tx" title="点击编辑">${esc(t.text)}</span>
-      <button class="promote" title="排进本周目标">→ 本周</button>
-      <button class="del" title="删除">×</button>
+    <div class="titem${t.done ? ' done' : ''}" data-id="${esc(t.id)}">
+      ${checkHTML(t, `todo:${t.id}:check`)}
+      <button class="tx" aria-label="编辑待办：${esc(t.text)}" ${focusAttr(`todo:${t.id}:edit`)}>${esc(t.text)}</button>
+      <button class="promote" title="排进本周目标" ${focusAttr(`todo:${t.id}:promote`)}>→ 本周</button>
+      <button class="del" title="删除" aria-label="删除待办：${esc(t.text)}" ${focusAttr(`todo:${t.id}:delete`)}>×</button>
     </div>`).join('')
     : `<div class="empty-hint">没有期限的想法库，先放在这里。</div>`;
 }
 
+/* ================= 保存 / 渲染协调 ================= */
+function errorMessage(error) {
+  if (error.message === 'CONFLICT') return '其他窗口已修改这份记录。输入已保留，请取消编辑后重新打开；导入请重新选择文件。';
+  if (error.message === 'LOCK_TIMEOUT') return '另一个窗口长时间占用计划数据，暂未保存。请关闭异常窗口后重试。';
+  if (error.message === 'INVALID_DATA' || error instanceof SyntaxError) return '数据格式不完整或不正确，原数据未被覆盖。请检查备份文件。';
+  return '无法保存到本地存储，输入已保留。请检查浏览器存储权限或可用空间后重试。';
+}
+function reportError(error, retry = null) {
+  $('#saveErrorText').textContent = typeof error === 'string' ? error : errorMessage(error);
+  retryOperation = error.message === 'CONFLICT' ? null : retry;
+  $('#retrySave').hidden = !retryOperation;
+  $('#saveError').hidden = false;
+}
+function clearError() {
+  $('#saveError').hidden = true;
+  retryOperation = null;
+}
+async function changeData(mutator, options = {}) {
+  pendingWrites++;
+  try {
+    const next = await store.change(mutator, options);
+    const changed = !same(data, next);
+    data = next;
+    if (!options.quiet) clearError();
+    if (changed) renderAll();
+    return true;
+  } catch (error) {
+    reportError(error, options.retry);
+    return false;
+  } finally {
+    pendingWrites--;
+    if (renderPending) renderAll();
+  }
+}
+
+let renderTimer = null;
+function renderAll() {
+  renderPending = true;
+  if (renderTimer === null) renderTimer = setTimeout(flushRender, 0);
+}
+function flushRender() {
+  renderTimer = null;
+  if (!renderPending || pendingWrites || activeEditor || composingInput || pointerDown || !$('#goalMask').hidden) return;
+  renderPending = false;
+  const active = document.activeElement;
+  const focus = active?.dataset.focus || active?.id;
+  const fallback = active?.closest('section')?.querySelector('input[data-focus], input[id]');
+  const fallbackKey = fallback?.dataset.focus || fallback?.id;
+  const selection = active?.tagName === 'INPUT' && active.type === 'text' ? [active.selectionStart, active.selectionEnd] : null;
+  document.querySelectorAll('.gadd-input, .nadd-input').forEach(input => drafts.set(input.dataset.focus, input.value));
+  renderTopbar(); renderMinimap(); renderWeeks(); renderGoals(); renderTodos();
+  document.querySelectorAll('.gadd-input, .nadd-input').forEach(input => { input.value = drafts.get(input.dataset.focus) || ''; });
+  const target = findFocus(focus) || findFocus(fallbackKey);
+  if (target && target.getClientRects().length) {
+    target.focus({ preventScroll: true });
+    if (selection && target.tagName === 'INPUT') target.setSelectionRange(...selection);
+  }
+}
+function findFocus(key) {
+  if (!key) return null;
+  return document.getElementById(key) || Array.from(document.querySelectorAll('[data-focus]')).find(el => el.dataset.focus === key);
+}
+// Do not replace the button between pointerdown (which blurs an editor) and click.
+document.addEventListener('pointerdown', () => { pointerDown = true; }, true);
+document.addEventListener('click', () => { pointerDown = false; if (renderPending) renderAll(); });
+document.addEventListener('pointerup', () => {
+  setTimeout(() => { pointerDown = false; if (renderPending) renderAll(); }, 0);
+});
+document.addEventListener('pointercancel', () => { pointerDown = false; if (renderPending) renderAll(); });
+document.addEventListener('compositionstart', e => { composingInput = e.target; });
+document.addEventListener('compositionend', () => {
+  composingInput = null;
+  if (activeEditor && document.activeElement !== activeEditor.input) activeEditor.commit();
+  if (renderPending) renderAll();
+});
+const isComposing = e => composing(e) || composingInput === e.target;
+
+function syncClock() {
+  const changed = syncDateState(state, new Date());
+  if (changed) renderAll();
+  return changed;
+}
+async function synchronize() {
+  syncClock();
+  if (pendingWrites) return;
+  await changeData(() => {}, { quiet: true, retry: synchronize });
+}
+function receiveData() {
+  syncClock();
+  try {
+    const next = store.read();
+    if (!same(next, data)) { data = next; renderAll(); }
+  } catch (error) { reportError(error, receiveData); }
+}
+window.addEventListener('storage', e => { if (e.key === LS_KEY || e.key === null) receiveData(); });
+window.addEventListener('focus', synchronize);
+window.addEventListener('blur', () => { pointerDown = false; if (renderPending) renderAll(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) synchronize(); });
+setInterval(synchronize, 30000);
+$('#retrySave').addEventListener('click', () => retryOperation?.());
+
 /* ================= 内联编辑 ================= */
-function inlineEdit(spanEl, current, onSave) {
+async function finishEditing() {
+  return !activeEditor || await activeEditor.commit();
+}
+function inlineEdit(button, current, onSave, allowEmpty = false) {
   const input = document.createElement('input');
-  input.type = 'text';
-  input.value = current;
-  input.className = spanEl.classList.contains('mit') ? 'mit-input' : 'gedit-input';
-  spanEl.replaceWith(input);
-  input.focus();
-  input.select();
-  let done = false;
-  const commit = (cancel) => {
-    if (done) return; done = true;
-    const v = cancel ? current : input.value.trim();
-    onSave(v);
-  };
-  input.addEventListener('blur', () => commit(false));
+  input.type = 'text'; input.value = current;
+  input.className = button.classList.contains('mit') ? 'mit-input' : 'gedit-input';
+  input.dataset.focus = button.dataset.focus;
+  input.setAttribute('aria-label', button.getAttribute('aria-label') || '编辑');
+  button.replaceWith(input); input.focus(); input.select();
+  let saving = null;
+  const editor = { input, commit };
+  activeEditor = editor;
+  async function commit(cancel = false) {
+    if (saving) return saving;
+    if (composingInput === input) return false;
+    const value = input.value.trim();
+    if (!cancel && !allowEmpty && !value) {
+      reportError('内容不能为空，输入尚未保存。', () => commit());
+      return false;
+    }
+    saving = (async () => {
+      if (!cancel && value !== current && !await onSave(value, () => commit())) return false;
+      const hadFocus = document.activeElement === input;
+      input.replaceWith(button);
+      if (activeEditor === editor) activeEditor = null;
+      if (cancel) clearError();
+      if (hadFocus) button.focus({ preventScroll: true });
+      renderAll();
+      return true;
+    })();
+    const result = await saving;
+    saving = null;
+    return result;
+  }
+  input.addEventListener('blur', () => { if (!composingInput) commit(); });
   input.addEventListener('keydown', e => {
-    if (e.key === 'Enter') { e.preventDefault(); commit(false); }
-    if (e.key === 'Escape') { commit(true); }
+    if (isComposing(e)) return;
+    if (e.key === 'Enter' || e.key === 'Escape') {
+      e.preventDefault(); e.stopPropagation(); commit(e.key === 'Escape');
+    }
   });
 }
 
-function refreshWeeks() { renderWeeks(); renderMinimap(); renderTopbar(); }
-
-/* ================= 交互：周区 ================= */
+/* ================= 周区 ================= */
 const weeksEl = $('#weeks');
+let goalDrag = null;
+let suppressedGoalClick = null;
+const HOLD_TO_DRAG_MS = 180;
+const DRAG_SLOP = 5;
 
-function selectWeek(key, scroll) {
-  state.selWeek = key;
-  const el = document.getElementById('wk-' + key);
-  if (el && el.classList.contains('wk-past')) state.expanded.add(key);
-  renderMinimap();
-  renderWeeks();
-  renderTodos();
-  if (scroll) {
-    const t = document.getElementById('wk-' + key);
-    if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }
+async function saveGoalPosition(key, id, toIndex, expectedIds) {
+  return changeData(snapshot => {
+    moveItemById(mutableWeekGoals(snapshot, key), id, toIndex, expectedIds);
+  }, { retry: () => saveGoalPosition(key, id, toIndex, expectedIds) });
 }
 
-weeksEl.addEventListener('click', e => {
-  const bar = e.target.closest('.wk-bar');
-  if (bar) {
-    const key = bar.closest('.wk-past').dataset.key;
-    state.expanded.has(key) ? state.expanded.delete(key) : state.expanded.add(key);
-    state.selWeek = key;
-    renderMinimap(); renderWeeks(); renderTodos();
-    return;
-  }
-  const nh = e.target.closest('.wk-now-head, .wk-next .nh');
-  if (nh) {
-    selectWeek(nh.closest('section').dataset.key, false);
-    return;
-  }
-  const chk = e.target.closest('.chk');
-  if (chk) {
-    const gl = chk.closest('.gline');
-    const g = weekGoals(gl.dataset.week).find(x => x.id === gl.dataset.id);
-    if (g) { g.done = !g.done; save(); refreshWeeks(); }
-    return;
-  }
-  const del = e.target.closest('.del');
-  if (del) {
-    const holder = del.closest('[data-week]');
-    const arr = weekGoals(holder.dataset.week);
-    const i = arr.findIndex(x => x.id === holder.dataset.id);
-    if (i >= 0) { arr.splice(i, 1); save(); refreshWeeks(); }
-    return;
-  }
-  const tx = e.target.closest('.gline .tx, .chip-goal .tx');
-  if (tx) {
-    const holder = tx.closest('[data-week]');
-    const g = weekGoals(holder.dataset.week).find(x => x.id === holder.dataset.id);
-    if (!g) return;
-    inlineEdit(tx, g.text, v => {
-      if (v) g.text = v; else if (!g.text) weekGoals(holder.dataset.week).splice(weekGoals(holder.dataset.week).indexOf(g), 1);
-      save(); refreshWeeks();
-    });
-    return;
-  }
-  const mit = e.target.closest('.dp .mit');
-  if (mit) {
-    const k = mit.closest('.dp').dataset.date;
-    const cur = (data.days[k] || {}).mit || '';
-    inlineEdit(mit, cur, v => {
-      if (v) data.days[k] = { mit: v }; else delete data.days[k];
-      save(); refreshWeeks(); renderTodos();
-    });
-  }
+function placeDraggedGoal(drag, clientY) {
+  const rows = Array.from(drag.pane.querySelectorAll('.gline')).filter(row => row !== drag.row);
+  const before = rows.find(row => clientY < row.getBoundingClientRect().top + row.offsetHeight / 2);
+  drag.pane.insertBefore(drag.row, before || drag.pane.querySelector('.gadd-input'));
+
+  const bounds = weeksEl.getBoundingClientRect();
+  if (clientY < bounds.top + 28) weeksEl.scrollTop -= 8;
+  else if (clientY > bounds.bottom - 28) weeksEl.scrollTop += 8;
+}
+
+function activateGoalDrag(drag) {
+  if (goalDrag !== drag) return;
+  try { drag.row.setPointerCapture(drag.pointerId); }
+  catch { clearTimeout(drag.timer); goalDrag = null; return; }
+  drag.active = true;
+  drag.row.classList.add('dragging');
+  drag.pane.classList.add('reordering');
+  placeDraggedGoal(drag, drag.lastY);
+}
+
+weeksEl.addEventListener('pointerdown', e => {
+  const row = e.target.closest('.gline.reorderable');
+  if (!row || goalDrag || activeEditor || e.target.closest('.chk, .del, input') ||
+      (e.pointerType === 'mouse' && e.button !== 0)) return;
+  const pane = row.closest('.goals-pane');
+  const expectedIds = weekGoals(row.dataset.week).map(item => item.id);
+  if (expectedIds.length < 2) return;
+  const drag = {
+    pointerId: e.pointerId, row, pane,
+    key: row.dataset.week, id: row.dataset.id, expectedIds,
+    startX: e.clientX, startY: e.clientY, lastY: e.clientY,
+    moved: false, active: false, timer: null,
+  };
+  drag.timer = setTimeout(() => activateGoalDrag(drag), HOLD_TO_DRAG_MS);
+  goalDrag = drag;
 });
 
-weeksEl.addEventListener('keydown', e => {
-  if (e.key !== 'Enter') return;
-  const t = e.target;
-  if (t.classList.contains('gadd-input') || t.classList.contains('nadd-input')) {
-    const v = t.value.trim();
-    if (!v) return;
-    weekGoals(t.dataset.week).push({ id: uid(), text: v, done: false });
-    save(); refreshWeeks();
+document.addEventListener('pointermove', e => {
+  const drag = goalDrag;
+  if (!drag || e.pointerId !== drag.pointerId) return;
+  drag.lastY = e.clientY;
+  drag.moved ||= Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) >= DRAG_SLOP;
+  if (!drag.active && drag.moved) activateGoalDrag(drag);
+  if (!drag.active) return;
+  e.preventDefault();
+  placeDraggedGoal(drag, e.clientY);
+});
+
+async function finishGoalDrag(e, cancelled = false) {
+  const drag = goalDrag;
+  if (!drag || e.pointerId !== drag.pointerId) return;
+  goalDrag = null;
+  clearTimeout(drag.timer);
+  if (drag.row.hasPointerCapture(e.pointerId)) drag.row.releasePointerCapture(e.pointerId);
+  const nextIds = Array.from(drag.pane.querySelectorAll('.gline')).map(row => row.dataset.id);
+  drag.row.classList.remove('dragging');
+  drag.pane.classList.remove('reordering');
+  if (drag.active || drag.moved) {
+    suppressedGoalClick = { id: drag.id, until: performance.now() + 500 };
   }
+  if (!cancelled && drag.active && !same(nextIds, drag.expectedIds)) {
+    const success = await saveGoalPosition(drag.key, drag.id, nextIds.indexOf(drag.id), drag.expectedIds);
+    if (success) toast('已调整目标顺序');
+  }
+  if (drag.active) renderAll();
+}
+document.addEventListener('pointerup', e => finishGoalDrag(e));
+document.addEventListener('pointercancel', e => finishGoalDrag(e, true));
+weeksEl.addEventListener('lostpointercapture', e => finishGoalDrag(e, true));
+weeksEl.addEventListener('contextmenu', e => {
+  if (goalDrag?.active && e.target.closest('.gline') === goalDrag.row) e.preventDefault();
 });
 
-/* ================= 交互：导航 ================= */
-$('#minimap').addEventListener('click', e => {
-  if (e.target.id === 'mmBackNow') { backToNow(); return; }
-  const cell = e.target.closest('.mm-grid span[data-week]');
-  if (!cell) return;
-  selectWeek(cell.dataset.week, true);
-});
-
-function backToNow() {
-  state.halfOffset = 0;
-  state.selWeek = weekKeyOf(new Date());
+function selectWeek(key, scroll = false) {
+  state.selWeek = key; state.followNow = key === weekKeyOf(new Date());
+  if (key < weekKeyOf(new Date())) state.expanded.add(key);
   renderAll();
-  const el = document.getElementById('wk-' + state.selWeek);
-  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (scroll) setTimeout(() => document.getElementById('wk-' + key)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
 }
-$('#backNow').addEventListener('click', backToNow);
-$('#halfPrev').addEventListener('click', () => { state.halfOffset--; state.selWeek = weekKeyOf(new Date()); renderAll(); });
-$('#halfNext').addEventListener('click', () => { state.halfOffset++; state.selWeek = weekKeyOf(new Date()); renderAll(); });
-
-$('#twRange').addEventListener('click', () => {
-  const cur = weekKeyOf(new Date());
-  if (state.selWeek !== cur) selectWeek(cur, false);
-});
-
-/* ================= 交互：右栏 ================= */
-const railEl = document.querySelector('.rail');
-
-railEl.addEventListener('click', e => {
-  const gm = e.target.closest('.goal-mini');
-  if (gm) { openGoalModal(gm.dataset.id); return; }
-
-  const chk = e.target.closest('.titem .chk');
-  if (chk) {
-    const item = chk.closest('.titem');
-    const arr = item.closest('#todoWeek') ? data.todosWeek[state.selWeek] : data.todosLong;
-    const t = arr.find(x => x.id === item.dataset.id);
-    if (t) { t.done = !t.done; save(); renderTodos(); }
+weeksEl.addEventListener('click', async e => {
+  const suppressed = suppressedGoalClick;
+  const clickedRow = e.target.closest('.gline');
+  if (suppressed && performance.now() <= suppressed.until && clickedRow?.dataset.id === suppressed.id) {
+    suppressedGoalClick = null;
+    e.preventDefault();
     return;
   }
-  const promote = e.target.closest('.promote');
-  if (promote) {
-    const item = promote.closest('.titem');
-    const i = data.todosLong.findIndex(x => x.id === item.dataset.id);
-    if (i >= 0) {
-      const [t] = data.todosLong.splice(i, 1);
-      weekGoals(weekKeyOf(new Date())).push({ id: uid(), text: t.text, done: false });
-      save(); renderTodos(); refreshWeeks();
-      toast('已排进本周目标');
+  if (suppressed && performance.now() > suppressed.until) suppressedGoalClick = null;
+  const bar = e.target.closest('.wk-bar');
+  const head = e.target.closest('.wk-now-head, .wk-next .nh');
+  const holder = e.target.closest('.gline, .chip-goal');
+  const mit = e.target.closest('.dp .mit');
+  if (!bar && !head && !holder && !mit) return;
+  const key = (bar || head)?.closest('section').dataset.key || holder?.dataset.week;
+  const id = holder?.dataset.id;
+  const action = e.target.closest('.chk') ? 'check' : e.target.closest('.del') ? 'delete' : e.target.closest('.tx') ? 'edit' : '';
+  const date = mit?.closest('.dp').dataset.date;
+  if (!await finishEditing()) return;
+  syncClock();
+  if (bar) {
+    state.expanded.has(key) ? state.expanded.delete(key) : state.expanded.add(key);
+    state.selWeek = key; state.followNow = false; renderAll(); return;
+  }
+  if (head) { selectWeek(key); return; }
+  if (holder && action) {
+    const original = weekGoals(key).find(item => item.id === id);
+    if (!original) return;
+    const expected = clone(original);
+    const update = (value, retry) => changeData(snapshot => {
+      const list = mutableWeekGoals(snapshot, key);
+      const item = list.find(item => item.id === id);
+      if (!item) throw new Error('CONFLICT');
+      if (action === 'delete') { assertUnchanged(item, expected); list.splice(list.indexOf(item), 1); }
+      if (action === 'check') { assertUnchanged(item.done, expected.done); item.done = !expected.done; }
+      if (action === 'edit') { assertUnchanged(item.text, expected.text); item.text = value; }
+    }, { retry });
+    if (action === 'edit') inlineEdit(e.target.closest('.tx'), expected.text, update);
+    else await update();
+    return;
+  }
+  if (mit) {
+    const previous = data.days[date]?.mit || '';
+    inlineEdit(mit, previous, (value, retry) => changeData(snapshot => {
+      assertUnchanged(snapshot.days[date]?.mit || '', previous);
+      if (value) snapshot.days[date] = { mit: value }; else delete snapshot.days[date];
+    }, { retry }), true);
+  }
+});
+async function addInput(input) {
+  if (input.dataset.saving || !await finishEditing()) return;
+  const previousSelected = state.selWeek, wasFollowingNow = state.followNow;
+  syncClock();
+  const raw = input.value, value = raw.trim();
+  if (!value) return;
+  input.dataset.saving = 'true'; input.readOnly = true;
+  const key = resolveWeekTarget(input.dataset.week, previousSelected, wasFollowingNow, state.selWeek);
+  const item = { id: uid(), text: value, done: false };
+  const success = await changeData(snapshot => {
+    if (input.id === 'todoLongAdd') snapshot.todosLong.push(item);
+    else if (input.id === 'todoWeekAdd') (snapshot.todosWeek[key] ||= []).push(item);
+    else mutableWeekGoals(snapshot, key).push(item);
+  }, { retry: () => addInput(input) });
+  input.readOnly = false; delete input.dataset.saving;
+  input.value = inputValueAfterSave(input.value, raw, success);
+  if (success) {
+    if (input.dataset.focus) drafts.set(input.dataset.focus, input.value);
+    renderAll();
+  }
+}
+weeksEl.addEventListener('keydown', async e => {
+  const reorderTarget = e.target.closest('.gline.reorderable .tx');
+  if (reorderTarget && e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+    e.preventDefault();
+    const row = reorderTarget.closest('.gline');
+    const expectedIds = weekGoals(row.dataset.week).map(item => item.id);
+    const fromIndex = expectedIds.indexOf(row.dataset.id);
+    const toIndex = Math.max(0, Math.min(expectedIds.length - 1, fromIndex + (e.key === 'ArrowUp' ? -1 : 1)));
+    if (fromIndex !== toIndex && await saveGoalPosition(row.dataset.week, row.dataset.id, toIndex, expectedIds)) {
+      toast('已调整目标顺序');
     }
     return;
   }
-  const del = e.target.closest('.titem .del');
-  if (del) {
-    const item = del.closest('.titem');
-    const arr = item.closest('#todoWeek') ? data.todosWeek[state.selWeek] : data.todosLong;
-    const i = arr.findIndex(x => x.id === item.dataset.id);
-    if (i >= 0) { arr.splice(i, 1); save(); renderTodos(); }
-    return;
+  if (e.key !== 'Enter' || isComposing(e)) return;
+  if (e.target.matches('.gadd-input, .nadd-input')) { e.preventDefault(); addInput(e.target); }
+});
+for (const id of ['todoWeekAdd', 'todoLongAdd']) {
+  $('#' + id).addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !isComposing(e)) { e.preventDefault(); addInput(e.target); }
+  });
+}
+
+/* ================= 导航 ================= */
+$('#minimap').addEventListener('click', async e => {
+  if (e.target.id === 'mmBackNow') { backToNow(); return; }
+  const cell = e.target.closest('.mm-grid button[data-week]');
+  if (!cell || !await finishEditing()) return;
+  syncClock(); state.calendarFocus = cell.dataset.date;
+  selectWeek(cell.dataset.week, true);
+  if (matchMedia('(max-width: 900px)').matches) {
+    document.body.classList.remove('calendar-open');
+    $('#calendarToggle').setAttribute('aria-expanded', 'false');
+    setTimeout(() => findFocus('week:' + state.selWeek)?.focus({ preventScroll: true }), 0);
   }
-  const tx = e.target.closest('.titem .tx');
-  if (tx) {
-    const item = tx.closest('.titem');
-    const arr = item.closest('#todoWeek') ? data.todosWeek[state.selWeek] : data.todosLong;
-    const t = arr.find(x => x.id === item.dataset.id);
-    if (!t) return;
-    inlineEdit(tx, t.text, v => { if (v) t.text = v; save(); renderTodos(); });
+});
+$('#minimap').addEventListener('keydown', e => {
+  const cell = e.target.closest('.mm-grid button[data-date]');
+  if (!cell || isComposing(e)) return;
+  const date = new Date(cell.dataset.date + 'T12:00:00');
+  const moves = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7, Home: -((date.getDay() + 6) % 7), End: 6 - ((date.getDay() + 6) % 7) };
+  if (!Object.hasOwn(moves, e.key)) return;
+  const next = dkey(addDays(date, moves[e.key]));
+  const target = findFocus('calendar:' + next);
+  if (target) {
+    e.preventDefault(); cell.tabIndex = -1; target.tabIndex = 0;
+    state.calendarFocus = next; target.focus();
   }
+});
+async function backToNow() {
+  if (!await finishEditing()) return;
+  syncClock();
+  state.halfOffset = 0; state.selWeek = weekKeyOf(new Date()); state.followNow = true; state.calendarFocus = dkey(new Date());
+  await synchronize(); renderAll();
+  setTimeout(() => document.getElementById('wk-' + state.selWeek)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
+}
+async function shiftHalf(delta) {
+  if (!await finishEditing()) return;
+  syncClock(); state.halfOffset += delta;
+  const half = viewedHalf();
+  state.selWeek = weekKeyOf(half.start); state.followNow = false; state.calendarFocus = dkey(half.start);
+  renderAll(); weeksEl.scrollTop = 0;
+}
+$('#backNow').addEventListener('click', backToNow);
+$('#halfPrev').addEventListener('click', () => shiftHalf(-1));
+$('#halfNext').addEventListener('click', () => shiftHalf(1));
+$('#twRange').addEventListener('click', backToNow);
+$('#calendarToggle').addEventListener('click', () => {
+  const open = document.body.classList.toggle('calendar-open');
+  $('#calendarToggle').setAttribute('aria-expanded', String(open));
+  if (open) $('#minimap button[tabindex="0"]')?.focus();
 });
 
-$('#todoWeekAdd').addEventListener('keydown', e => {
-  if (e.key !== 'Enter') return;
-  const v = e.target.value.trim(); if (!v) return;
-  (data.todosWeek[state.selWeek] ||= []).push({ id: uid(), text: v, done: false });
-  e.target.value = ''; save(); renderTodos();
-});
-$('#todoLongAdd').addEventListener('keydown', e => {
-  if (e.key !== 'Enter') return;
-  const v = e.target.value.trim(); if (!v) return;
-  data.todosLong.push({ id: uid(), text: v, done: false });
-  e.target.value = ''; save(); renderTodos();
+/* ================= 右栏 ================= */
+function todoArray(snapshot, id, long) {
+  return long ? snapshot.todosLong : Object.values(snapshot.todosWeek).find(list => list.some(item => item.id === id)) || [];
+}
+document.querySelector('.rail').addEventListener('click', async e => {
+  const gm = e.target.closest('.goal-mini');
+  const holder = e.target.closest('.titem');
+  const button = e.target.closest('.chk, .del, .promote, .tx');
+  if (!gm && (!holder || !button)) return;
+  const id = (gm || holder).dataset.id;
+  const long = !!holder?.closest('#todoLong');
+  const action = button?.className;
+  if (!await finishEditing()) return;
+  syncClock();
+  if (gm) { openGoalModal(id); return; }
+  const original = todoArray(data, id, long).find(item => item.id === id);
+  if (!original) return;
+  const expected = clone(original);
+  const update = (value, retry) => changeData((snapshot, now) => {
+    const list = todoArray(snapshot, id, long), item = list.find(item => item.id === id);
+    if (!item) throw new Error('CONFLICT');
+    if (action === 'chk') { assertUnchanged(item.done, expected.done); item.done = !expected.done; }
+    if (action === 'tx') { assertUnchanged(item.text, expected.text); item.text = value; }
+    if (action === 'del' || action === 'promote') {
+      assertUnchanged(item, expected); list.splice(list.indexOf(item), 1);
+      if (action === 'promote') mutableWeekGoals(snapshot, weekKeyOf(now)).push({ id: uid(), text: item.text, done: false });
+    }
+  }, { retry });
+  if (action === 'tx') inlineEdit(button, expected.text, update);
+  else if (await update() && action === 'promote') toast('已排进本周目标');
 });
 
 /* ================= 目标弹窗 ================= */
-let editingGoalId = null;
-
+let editingGoal = null, goalHalf = null, goalReturnFocus = null, modalSaving = false;
 function openGoalModal(id) {
-  editingGoalId = id || null;
-  const g = id ? data.goals.find(x => x.id === id) : null;
-  $('#goalModalTitle').textContent = g ? '编辑目标' : '添加目标';
-  $('#mTitle').value = g ? g.title : '';
-  $('#mNote').value = g ? (g.note || '') : '';
-  $('#mProg').value = g ? g.progress : 0;
-  $('#mProgV').textContent = (g ? g.progress : 0) + '%';
-  $('#mDelete').hidden = !g;
-  $('#goalMask').hidden = false;
+  const goal = id ? data.goals.find(item => item.id === id) : null;
+  if (id && !goal) return;
+  editingGoal = goal ? clone(goal) : null;
+  goalHalf = viewedHalf();
+  goalReturnFocus = document.activeElement?.dataset.focus || document.activeElement?.id;
+  $('#goalModalTitle').textContent = goal ? '编辑目标' : '添加目标';
+  $('#mTitle').value = goal?.title || ''; $('#mNote').value = goal?.note || '';
+  $('#mProg').value = goal?.progress || 0; $('#mProgV').textContent = (goal?.progress || 0) + '%';
+  $('#mDelete').hidden = !goal; $('#goalMask').hidden = false;
+  $('.topbar').inert = true; $('.layout').inert = true;
   $('#mTitle').focus();
 }
-$('#goalAdd').addEventListener('click', () => openGoalModal(null));
-$('#mProg').addEventListener('input', e => { $('#mProgV').textContent = e.target.value + '%'; });
-$('#mCancel').addEventListener('click', () => { $('#goalMask').hidden = true; });
-$('#goalMask').addEventListener('click', e => { if (e.target === e.currentTarget) $('#goalMask').hidden = true; });
-$('#mSave').addEventListener('click', () => {
+function closeGoalModal() {
+  if (modalSaving) return;
+  $('#goalMask').hidden = true; $('.topbar').inert = false; $('.layout').inert = false;
+  (findFocus(goalReturnFocus) || $('#goalAdd')).focus({ preventScroll: true });
+  renderAll();
+}
+async function saveGoal() {
+  if (modalSaving || composingInput) return;
   const title = $('#mTitle').value.trim();
   if (!title) { $('#mTitle').focus(); return; }
-  const half = viewedHalf();
-  if (editingGoalId) {
-    const g = data.goals.find(x => x.id === editingGoalId);
-    if (g) { g.title = title; g.note = $('#mNote').value.trim(); g.progress = +$('#mProg').value; }
-  } else {
-    data.goals.push({ id: uid(), title, note: $('#mNote').value.trim(), progress: +$('#mProg').value, hy: half.year, hh: half.half });
+  const values = { title, note: $('#mNote').value.trim(), progress: +$('#mProg').value };
+  const expected = editingGoal;
+  modalSaving = true; $('#mSave').disabled = true;
+  const success = await changeData(snapshot => {
+    if (expected) {
+      const goal = snapshot.goals.find(item => item.id === expected.id);
+      assertUnchanged(goal, expected); Object.assign(goal, values);
+    } else snapshot.goals.push({ id: uid(), ...values, hy: goalHalf.year, hh: goalHalf.half });
+  }, { retry: saveGoal });
+  modalSaving = false; $('#mSave').disabled = false;
+  if (success) closeGoalModal();
+}
+async function deleteGoal() {
+  if (!editingGoal || modalSaving || !confirm('确定删除这个目标？')) return;
+  const expected = editingGoal;
+  modalSaving = true;
+  const success = await changeData(snapshot => {
+    const goal = snapshot.goals.find(item => item.id === expected.id);
+    assertUnchanged(goal, expected);
+    snapshot.goals.splice(snapshot.goals.indexOf(goal), 1);
+  }, { retry: deleteGoal });
+  modalSaving = false;
+  if (success) closeGoalModal();
+}
+$('#goalAdd').addEventListener('click', async () => { if (await finishEditing()) openGoalModal(null); });
+$('#mProg').addEventListener('input', e => { $('#mProgV').textContent = e.target.value + '%'; });
+$('#mCancel').addEventListener('click', closeGoalModal);
+$('#mSave').addEventListener('click', saveGoal);
+$('#mDelete').addEventListener('click', deleteGoal);
+$('#goalMask').addEventListener('click', e => { if (e.target === e.currentTarget) closeGoalModal(); });
+$('#goalMask').addEventListener('keydown', e => {
+  if (isComposing(e)) return;
+  if (e.key === 'Escape') { e.preventDefault(); closeGoalModal(); }
+  if (e.key === 'Enter' && e.target.matches('input[type=text]')) { e.preventDefault(); saveGoal(); }
+  if (e.key === 'Tab') {
+    const items = Array.from($('.modal').querySelectorAll('input, button')).filter(el => !el.disabled && el.getClientRects().length);
+    const first = items[0], last = items.at(-1);
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
   }
-  save(); renderGoals();
-  $('#goalMask').hidden = true;
-});
-$('#mDelete').addEventListener('click', () => {
-  if (!editingGoalId) return;
-  if (!confirm('确定删除这个目标？')) return;
-  data.goals = data.goals.filter(x => x.id !== editingGoalId);
-  save(); renderGoals();
-  $('#goalMask').hidden = true;
 });
 
 /* ================= 导入导出 ================= */
-$('#exportBtn').addEventListener('click', e => {
+$('#exportBtn').addEventListener('click', async e => {
   e.preventDefault();
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-  const a = document.createElement('a');
-  const n = new Date();
-  a.href = URL.createObjectURL(blob);
-  a.download = `planner-${n.getFullYear()}${pad2(n.getMonth()+1)}${pad2(n.getDate())}.json`;
-  a.click();
-  URL.revokeObjectURL(a.href);
+  if (!await finishEditing()) return;
+  try {
+    const latest = store.read();
+    const blob = new Blob([JSON.stringify(latest, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a'), url = URL.createObjectURL(blob);
+    a.href = url; a.download = 'planner-' + dkey(new Date()) + '.json'; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch (error) { reportError(error); }
 });
-$('#importBtn').addEventListener('click', e => { e.preventDefault(); $('#importFile').click(); });
-$('#importFile').addEventListener('change', e => {
-  const f = e.target.files[0];
-  if (!f) return;
-  const r = new FileReader();
-  r.onload = () => {
-    try {
-      data = normalize(JSON.parse(r.result));
-      save(); renderAll();
-      toast('导入成功');
-    } catch (err) { toast('导入失败：文件格式不对'); }
-    e.target.value = '';
-  };
-  r.readAsText(f);
+$('#importBtn').addEventListener('click', async e => {
+  e.preventDefault();
+  if (await finishEditing()) $('#importFile').click();
+});
+$('#importFile').addEventListener('change', async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    if (file.size > 10 * 1024 * 1024) throw new Error('INVALID_DATA');
+    const candidate = normalize(JSON.parse(await file.text()));
+    if (!await finishEditing()) return;
+    const expectedRaw = store.storage.getItem(LS_KEY);
+    if (!confirm('导入将替换全部计划数据。文件已经完整验证，但此操作不可撤销，确定继续？')) return;
+    const applyImport = async () => {
+      const success = await changeData(() => {}, { replace: candidate, expectedRaw, retry: applyImport });
+      if (success) { drafts.clear(); document.querySelectorAll('.gadd-input, .nadd-input, .bare-input').forEach(input => { input.value = ''; }); renderAll(); toast('导入成功'); }
+    };
+    await applyImport();
+  } catch (error) { reportError(error); }
+  finally { e.target.value = ''; }
 });
 
-/* ================= 提示条 ================= */
+/* ================= 提示 / 启动 ================= */
 let toastTimer = null;
-function toast(msg) {
-  const t = $('#toast');
-  t.textContent = msg;
-  t.classList.add('show');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('show'), 2000);
+function toast(message) {
+  $('#toast').textContent = message; $('#toast').classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => $('#toast').classList.remove('show'), 2000);
 }
-
-/* ================= 启动 ================= */
-function renderAll() {
-  renderTopbar();
-  renderMinimap();
-  renderWeeks();
-  renderGoals();
-  renderTodos();
-}
-rolloverTodos();
+try { data = store.read(); } catch (error) { reportError(error, receiveData); }
 renderAll();
-requestAnimationFrame(() => {
-  const el = document.getElementById('wk-' + weekKeyOf(new Date()));
-  if (el) el.scrollIntoView({ block: 'start' });
+synchronize().then(() => {
+  setTimeout(() => document.getElementById('wk-' + state.selWeek)?.scrollIntoView({ block: 'start' }), 0);
 });
 </script>
 </body>

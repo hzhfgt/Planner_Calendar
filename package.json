@@ -1,0 +1,7 @@
+{
+  "name": "planner-calendar",
+  "private": true,
+  "scripts": {
+    "test": "TZ=America/Los_Angeles node --test"
+  }
+}

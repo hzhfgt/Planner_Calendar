@@ -35,6 +35,7 @@ function setupQuickEntries() {
     button.addEventListener('click', () => {
       if (composingInput) return;
       for (const field of document.querySelectorAll('.bare-input:not([hidden])')) finish(field, field !== input);
+      if (typeof todoHub !== 'undefined') todoHub.showForElement(input, false);
       show(input, true); input.focus();
     });
   });

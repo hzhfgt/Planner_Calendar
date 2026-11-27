@@ -333,6 +333,62 @@ private enum SmokeTest {
         let completedWeek = try PlannerWidgetStore.read(from: widgetDirectory).summary(at: Date()).week
         precondition(completedWeek.last?.done == true)
         try await waitFor("$('#overviewToday').textContent.includes('桌面今日目标') && $('#overviewWeek .done')?.textContent === '离开 App 后的本周目标' && $('#overviewHalf .done')?.textContent === '半年修改后立即返回桌面'")
+        // Req 2: Today's goal is directly editable inside 目标一览, while Week and Half remain read-only.
+        _ = try await web.callAsyncJavaScript("""
+        if (document.querySelector('#overviewWeek button, #overviewWeek input, #overviewHalf button, #overviewHalf input')) {
+            throw Error('Week and half overview cards must stay read-only');
+        }
+        $('#overviewToday .period-mit-btn').click();
+        return true;
+        """, arguments: [:], in: nil, contentWorld: .page)
+        try await waitFor("!!document.querySelector('#overviewToday .period-mit-input')")
+        _ = try await web.callAsyncJavaScript("""
+        const input = $('#overviewToday .period-mit-input');
+        input.value = '一览直接编辑的今日目标';
+        input.dispatchEvent(new KeyboardEvent('keydown', {key:'Enter', bubbles:true}));
+        return true;
+        """, arguments: [:], in: nil, contentWorld: .page)
+        try await waitFor("$('#overviewToday .period-mit-btn')?.textContent === '一览直接编辑的今日目标' && $('.dp.today .mit')?.textContent === '一览直接编辑的今日目标'")
+        let overviewEditedDay = try PlannerWidgetStore.read(from: widgetDirectory).summary(at: Date())
+        precondition(overviewEditedDay.today == "一览直接编辑的今日目标", "Editing today's goal in 目标一览 syncs to widget")
+        // Req 3: Weeks section switches horizontally without nested vertical scroll.
+        _ = try await web.callAsyncJavaScript("""
+        const weeks = $('#weeks');
+        if (getComputedStyle(weeks).flexDirection !== 'row') throw Error('Weeks must lay out horizontally on mobile');
+        if (weeks.scrollHeight > weeks.clientHeight + 2) throw Error('Weeks must not have nested vertical scroll');
+        const curKey = state.selWeek;
+        const prevBtn = document.querySelector('#wk-' + curKey + ' .wk-step[data-dir="-1"]');
+        const nextBtn = document.querySelector('#wk-' + curKey + ' .wk-step[data-dir="1"]');
+        if (prevBtn && !prevBtn.disabled) {
+            prevBtn.click();
+            await new Promise(r => setTimeout(r, 30));
+            if (state.selWeek === curKey) throw Error('Prev week button must switch week');
+            const past = document.getElementById('wk-' + state.selWeek);
+            if (!past.classList.contains('active-week')) throw Error('Switched past week must be active');
+            if (past.querySelector('.wk-detail') && getComputedStyle(past.querySelector('.wk-detail')).display === 'none') {
+                throw Error('Past week details must be visible on mobile swipe card');
+            }
+        }
+        if (nextBtn && !nextBtn.disabled) {
+            document.querySelector('#wk-' + state.selWeek + ' .wk-step[data-dir="1"]').click();
+            await new Promise(r => setTimeout(r, 30));
+        }
+        return true;
+        """, arguments: [:], in: nil, contentWorld: .page)
+        try await waitFor("state.followNow && $('#weeks').scrollHeight <= $('#weeks').clientHeight + 2")
+        // Req 1: Todo hub switches horizontally between Today / Week / Long with direct add and no vertical overflow.
+        _ = try await web.callAsyncJavaScript("""
+        const pages = $('#todoPages');
+        if (getComputedStyle(pages).display !== 'flex') throw Error('Todo pages must be a horizontal pager on mobile');
+        $('#tabTodoWeek').click();
+        if ($('#tabTodoWeek').getAttribute('aria-selected') !== 'true') throw Error('Week todo tab must select');
+        $('#tabTodoLong').click();
+        if ($('#tabTodoLong').getAttribute('aria-selected') !== 'true') throw Error('Long todo tab must select');
+        $('#tabTodoToday').click();
+        if ($('#tabTodoToday').getAttribute('aria-selected') !== 'true') throw Error('Today todo tab must select');
+        return true;
+        """, arguments: [:], in: nil, contentWorld: .page)
+        try await waitFor("$('#todoPages').scrollHeight <= $('#todoPages').clientHeight + 2")
         _ = try await web.evaluateJavaScript("""
         document.querySelector('[aria-controls="todoTodayAdd"]').click();
         $('#todoTodayAdd').value = '手动'; $('#todoTodayAdd').dispatchEvent(new Event('input', {bubbles:true})); true
@@ -388,15 +444,24 @@ private enum SmokeTest {
         try await waitFor("$('#ruleInterval').value === '3' && $('.phase-days').value === '5' && $('.phase-start').value === dkey(addDays(new Date(), 10)) && $('.repeat-form').checkValidity() && document.documentElement.scrollWidth <= innerWidth")
         _ = try await web.evaluateJavaScript("$('.phase-remove').click(); $('#ruleInterval').value = '4'; $('.repeat-form').requestSubmit(); true")
         try await waitFor("$('.rule-edit').textContent.includes('每 4 天') && !data.recurringTodos[0].phases && $('#intervalSettings').disabled")
-        _ = try await web.evaluateJavaScript("$('.repeat-settings').open = false; true")
+        _ = try await web.evaluateJavaScript("$('.repeat-settings').open = false; $('#tabTodoToday').click(); true")
         _ = try await web.evaluateJavaScript("window.scrollTo(0,0); true")
-        try await waitFor("window.scrollY === 0 && $('.overview').getBoundingClientRect().top >= $('.topbar').getBoundingClientRect().bottom")
+        try await waitFor("window.scrollY === 0 && $('.overview').getBoundingClientRect().top >= $('.topbar').getBoundingClientRect().bottom && $('#todoPages').scrollHeight <= $('#todoPages').clientHeight + 2 && $('#todayTodoSection').getBoundingClientRect().height < 260")
         if CommandLine.arguments.count > 2 {
             let image = try await web.takeSnapshot(configuration: nil)
             guard let tiff = image.tiffRepresentation,
                   let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:])
             else { throw CocoaError(.fileWriteUnknown) }
             try png.write(to: URL(fileURLWithPath: CommandLine.arguments[2]))
+        }
+        if CommandLine.arguments.count > 3 {
+            _ = try await web.evaluateJavaScript("$('#weeks').scrollIntoView({block:'start', behavior:'auto'}); true")
+            try await waitFor("$('#weeks').getBoundingClientRect().top >= $('.topbar').getBoundingClientRect().bottom - 2 && $('#weeks').getBoundingClientRect().top < innerHeight")
+            let image = try await web.takeSnapshot(configuration: nil)
+            guard let tiff = image.tiffRepresentation,
+                  let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:])
+            else { throw CocoaError(.fileWriteUnknown) }
+            try png.write(to: URL(fileURLWithPath: CommandLine.arguments[3]))
         }
         print("Offline WebKit smoke test passed: daily and recurring todos, goal overview, rapid and Chinese IME entry, reorder, widget sync, native save, backup and reload.")
     }

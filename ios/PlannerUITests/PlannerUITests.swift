@@ -289,13 +289,23 @@ final class PlannerUITests: XCTestCase {
             }
             XCTAssertTrue(element.isHittable)
         }
+        func switchTodoTab(_ label: String) {
+            let tabs = app.webViews.otherElements["待办周期"]
+            let tab = tabs.buttons[label].exists ? tabs.buttons[label] : app.webViews.buttons.matching(identifier: label).element(boundBy: label == "长期" ? 0 : 1)
+            reveal(tab)
+            tab.tap()
+        }
         defer {
-            for text in added {
-                let remove = app.webViews.buttons["删除待办：" + text]
-                if remove.exists { reveal(remove); remove.tap() }
+            for (kind, tabLabel) in [("Week", "本周"), ("Long", "长期")] {
+                switchTodoTab(tabLabel)
+                for text in added where text.contains(" \(kind) ") {
+                    let remove = app.webViews.buttons["删除待办：" + text]
+                    if remove.exists { reveal(remove); remove.tap() }
+                }
             }
         }
-        for (label, kind) in [("添加所选周待办", "Week"), ("添加长期清单事项", "Long")] {
+        for (label, kind, tabLabel) in [("添加所选周待办", "Week", "本周"), ("添加长期清单事项", "Long", "长期")] {
+            switchTodoTab(tabLabel)
             let field = app.webViews.textFields[label]
             for index in 1...3 {
                 if !field.exists || !field.isHittable {
@@ -330,8 +340,11 @@ final class PlannerUITests: XCTestCase {
         }
         app.terminate()
         app.launch()
-        for text in added { XCTAssertTrue(app.webViews.buttons["删除待办：" + text].waitForExistence(timeout: 20)) }
-        for kind in ["Week", "Long"] {
+        for (kind, tabLabel) in [("Week", "本周"), ("Long", "长期")] {
+            switchTodoTab(tabLabel)
+            for text in added where text.contains(" \(kind) ") {
+                XCTAssertTrue(app.webViews.buttons["删除待办：" + text].waitForExistence(timeout: 20))
+            }
             let first = app.webViews.buttons["编辑待办：\(token) \(kind) \(kind == "Week" ? 3 : 1)"]
             let last = app.webViews.buttons["编辑待办：\(token) \(kind) \(kind == "Week" ? 1 : 3)"]
             XCTAssertGreaterThan(first.frame.minY, last.frame.minY, "Manual order survives app relaunch.")

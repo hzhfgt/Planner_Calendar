@@ -1,16 +1,23 @@
 'use strict';
 
 function setupGoalOverview() {
-  const track = $('.goal-pages'), tabs = [...document.querySelectorAll('.period-tabs button')];
+  const box = $('.overview');
+  const track = box.querySelector('.goal-pages');
+  const tabsWrap = box.querySelector('.period-tabs');
+  const tabs = [...tabsWrap.querySelectorAll('button')];
   let selected = 0;
   function select(index) {
     selected = index;
-    $('.period-tabs').style.setProperty('--page', index);
+    tabsWrap.style.setProperty('--page', index);
     tabs.forEach((tab, i) => {
       tab.setAttribute('aria-selected', String(i === index));
       tab.tabIndex = i === index ? 0 : -1;
       track.children[i].setAttribute('aria-hidden', String(i !== index));
     });
+    if (document.activeElement && track.contains(document.activeElement) &&
+        !track.children[index].contains(document.activeElement)) {
+      document.activeElement.blur();
+    }
   }
   function navigate(index) {
     select(index);
@@ -26,10 +33,24 @@ function setupGoalOverview() {
     });
   });
   track.addEventListener('scroll', () => {
+    if (!track.clientWidth) return;
     const index = Math.max(0, Math.min(2, Math.round(track.scrollLeft / track.clientWidth)));
     if (index !== selected) select(index);
   }, { passive: true });
   new ResizeObserver(() => { track.scrollLeft = selected * track.clientWidth; }).observe(track);
+
+  $('#overviewToday').addEventListener('click', async event => {
+    const button = event.target.closest('.period-mit-btn');
+    if (!button) return;
+    if (!await finishEditing()) return;
+    syncClock();
+    const date = state.today;
+    const previous = data.days[date]?.mit || '';
+    inlineEdit(button, previous, (value, retry, saved) => changeData(snapshot => {
+      assertUnchanged(snapshot.days[date]?.mit || '', saved);
+      if (value) snapshot.days[date] = { mit: value }; else delete snapshot.days[date];
+    }, { retry }), true);
+  });
 
   function listPage(label, items, empty) {
     const rows = items.slice(0, 3).map(item => `<li class="${item.done ? 'done' : ''}" aria-label="${item.done ? '已完成' : '未完成'}：${esc(item.text)}" title="${esc(item.text)}">${esc(item.text)}</li>`).join('');
@@ -38,9 +59,14 @@ function setupGoalOverview() {
       `<p class="period-empty">${empty}</p>`);
   }
   return function render(now) {
-    const today = data.days[dkey(now)]?.mit || '';
-    $('#overviewToday').innerHTML = `<div class="period-label">${now.getMonth() + 1}月${now.getDate()}日 · 周${DOW[(now.getDay() + 6) % 7]}</div>` +
-      (today ? `<p class="period-mit" title="${esc(today)}">${esc(today)}</p>` : '<p class="period-empty">今天还没有填写日目标</p>');
+    const todayKey = dkey(now);
+    const today = data.days[todayKey]?.mit || '';
+    $('#overviewToday').innerHTML =
+      `<div class="period-head">` +
+        `<div class="period-label">${now.getMonth() + 1}月${now.getDate()}日 · 周${DOW[(now.getDay() + 6) % 7]}</div>` +
+        `<span class="period-edit-hint" aria-hidden="true">轻点编辑</span>` +
+      `</div>` +
+      `<button type="button" class="period-mit-btn${today ? '' : ' is-empty'}" data-date="${todayKey}" ${focusAttr('overview-mit:' + todayKey)} aria-label="编辑今日目标" title="${today ? esc(today) : '点击填写今日目标'}">${today ? esc(today) : '＋ 点击填写今日目标'}</button>`;
     const mon = mondayOf(now), sun = addDays(mon, 6);
     $('#overviewWeek').innerHTML = listPage(`第 ${isoWeek(now).week} 周 · ${mon.getMonth() + 1}/${mon.getDate()}–${sun.getMonth() + 1}/${sun.getDate()}`,
       weekGoals(weekKeyOf(now)), '本周暂无目标');
@@ -48,6 +74,123 @@ function setupGoalOverview() {
     $('#overviewHalf').innerHTML = listPage(`${year} · ${half ? '下' : '上'}半年`, data.goals
       .filter(goal => goal.hy === year && goal.hh === half).map(goal => ({ text: goal.title, done: halfGoalDone(goal) })), '本半年暂无目标');
   };
+}
+
+function setupTodoHub() {
+  const hub = $('#todoHub');
+  const track = $('#todoPages');
+  const tabsWrap = hub.querySelector('.todo-tabs');
+  const tabs = [...tabsWrap.querySelectorAll('button')];
+  const pages = [...track.children];
+  const mq = matchMedia('(max-width: 900px)');
+  let selected = 0, settleTimer = null;
+
+  function syncHeight() {
+    if (!mq.matches) {
+      track.style.removeProperty('--todo-h');
+      pages.forEach(page => page.removeAttribute('aria-hidden'));
+      return;
+    }
+    pages.forEach((page, i) => page.setAttribute('aria-hidden', String(i !== selected)));
+    const h = Math.ceil(pages[selected].getBoundingClientRect().height);
+    if (h > 0) track.style.setProperty('--todo-h', Math.max(112, h) + 'px');
+  }
+
+  function updateTabs(index) {
+    selected = index;
+    tabsWrap.style.setProperty('--page', index);
+    tabs.forEach((tab, i) => {
+      tab.setAttribute('aria-selected', String(i === index));
+      tab.tabIndex = i === index ? 0 : -1;
+    });
+  }
+
+  function applySelection(index, blurOther = true) {
+    updateTabs(index);
+    if (mq.matches) {
+      pages.forEach((page, i) => page.setAttribute('aria-hidden', String(i !== index)));
+      if (blurOther && document.activeElement && track.contains(document.activeElement) &&
+          !pages[index].contains(document.activeElement)) {
+        document.activeElement.blur();
+      }
+    } else {
+      pages.forEach(page => page.removeAttribute('aria-hidden'));
+    }
+  }
+
+  function show(index, smooth = true) {
+    applySelection(index);
+    if (!mq.matches) return;
+    syncHeight();
+    track.scrollTo({
+      left: index * track.clientWidth,
+      behavior: smooth && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto',
+    });
+  }
+
+  function showForElement(element, smooth = false) {
+    const index = pages.findIndex(page => page.contains(element));
+    if (index >= 0 && (index !== selected || (mq.matches && Math.abs(track.scrollLeft - index * track.clientWidth) > 1))) {
+      show(index, smooth);
+    }
+  }
+
+  tabs.forEach((tab, i) => {
+    tab.addEventListener('click', () => show(i, true));
+    tab.addEventListener('keydown', event => {
+      const dest = { ArrowLeft: (i + 2) % 3, ArrowRight: (i + 1) % 3, Home: 0, End: 2 }[event.key];
+      if (dest === undefined) return;
+      event.preventDefault(); tabs[dest].focus({ preventScroll: true }); show(dest, true);
+    });
+  });
+
+  function onScrollSettled() {
+    if (!mq.matches || !track.clientWidth) return;
+    const index = Math.max(0, Math.min(pages.length - 1, Math.round(track.scrollLeft / track.clientWidth)));
+    applySelection(index);
+    syncHeight();
+  }
+
+  track.addEventListener('scroll', () => {
+    if (!mq.matches || !track.clientWidth) return;
+    const index = Math.max(0, Math.min(pages.length - 1, Math.round(track.scrollLeft / track.clientWidth)));
+    if (index !== selected) updateTabs(index);
+    clearTimeout(settleTimer);
+    settleTimer = setTimeout(onScrollSettled, 120);
+  }, { passive: true });
+  track.addEventListener('scrollend', () => {
+    clearTimeout(settleTimer);
+    onScrollSettled();
+  });
+
+  let lastTrackWidth = track.clientWidth;
+  new ResizeObserver(() => {
+    if (!mq.matches) { lastTrackWidth = 0; syncHeight(); return; }
+    if (track.clientWidth && track.clientWidth !== lastTrackWidth) {
+      lastTrackWidth = track.clientWidth;
+      track.scrollLeft = selected * track.clientWidth;
+    }
+    syncHeight();
+  }).observe(track);
+  const pageObserver = new ResizeObserver(() => {
+    if (mq.matches) syncHeight();
+  });
+  pages.forEach(page => pageObserver.observe(page));
+  hub.querySelector('.repeat-settings')?.addEventListener('toggle', () => {
+    if (mq.matches) syncHeight();
+  });
+  mq.addEventListener('change', () => {
+    if (mq.matches) {
+      lastTrackWidth = track.clientWidth;
+      applySelection(selected, false);
+      track.scrollLeft = selected * track.clientWidth;
+    }
+    syncHeight();
+  });
+
+  applySelection(0, false);
+  syncHeight();
+  return { show, showForElement, syncHeight, get selected() { return selected; } };
 }
 
 function setupRecurrenceEditor() {

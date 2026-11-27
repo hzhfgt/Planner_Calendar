@@ -6,358 +6,646 @@
 <title>拾光计划 · 周计划工具</title>
 <style>
   :root {
-    --bg: #f6f4ee;
-    --panel: #fffefa;
-    --panel-2: #faf8f1;
-    --line: #e6e1d3;
-    --ink: #2c2823;
-    --ink-2: #77705f;
-    --ink-3: #aaa392;
-    --accent: #c2521e;
-    --accent-soft: #fbeee4;
-    --olive: #66794a;
-    --olive-soft: #eff2e4;
-    --gold: #b98a1d;
-    --gold-soft: #fbf3dd;
+    --bg: #f4f5f2;
+    --bg-subtle: #ebeee9;
+    --panel: #ffffff;
+    --panel-2: #f6f8f5;
+    --panel-hover: #eef2ec;
+    --line: rgba(24, 36, 32, 0.085);
+    --line-strong: rgba(24, 36, 32, 0.15);
+    --ink: #182420;
+    --ink-2: #50615b;
+    --ink-3: #73827c;
+    --accent: #225a49;
+    --accent-hover: #194538;
+    --accent-soft: #e6f1ec;
+    --accent-ring: rgba(34, 90, 73, 0.20);
+    --olive: #2b7a5b;
+    --olive-soft: #e6f4ed;
+    --gold: #b86f21;
+    --gold-soft: #fdf4e7;
+    --gold-line: rgba(184, 111, 33, 0.28);
+    --slate: #2f5d80;
+    --slate-soft: #e9f1f8;
+    --danger: #c44336;
+    --danger-soft: #fdf0ee;
+    --shadow-xs: 0 1px 2px rgba(20, 32, 28, 0.04);
+    --shadow-sm: 0 2px 10px rgba(20, 32, 28, 0.045), 0 1px 2px rgba(20, 32, 28, 0.03);
+    --shadow-md: 0 14px 32px -10px rgba(20, 32, 28, 0.11), 0 2px 8px rgba(20, 32, 28, 0.04);
+    --shadow-lg: 0 24px 64px -12px rgba(18, 28, 24, 0.24), 0 4px 16px rgba(18, 28, 24, 0.08);
+    --radius-sm: 9px;
+    --radius-md: 14px;
+    --radius-lg: 18px;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
   }
   * { margin: 0; padding: 0; box-sizing: border-box; touch-action: manipulation; }
   [hidden] { display: none !important; }
   body {
-    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", sans-serif;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", sans-serif;
     background: var(--bg); color: var(--ink); font-size: 13.5px;
     height: 100vh; overflow: hidden;
+    -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
   }
-  .mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+  .mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-variant-numeric: tabular-nums; }
   button { font-family: inherit; cursor: pointer; }
-  input { font-family: inherit; outline: none; }
+  input, select { font-family: inherit; outline: none; }
+
+  .minimap, .weeks, .rail { scrollbar-width: thin; scrollbar-color: rgba(24, 36, 32, 0.14) transparent; }
+  .minimap::-webkit-scrollbar, .weeks::-webkit-scrollbar, .rail::-webkit-scrollbar { width: 5px; height: 5px; }
+  .minimap::-webkit-scrollbar-thumb, .weeks::-webkit-scrollbar-thumb, .rail::-webkit-scrollbar-thumb {
+    background: rgba(24, 36, 32, 0.13); border-radius: 999px;
+  }
+  .minimap::-webkit-scrollbar-track, .weeks::-webkit-scrollbar-track, .rail::-webkit-scrollbar-track { background: transparent; }
 
   /* ---------- 顶栏 ---------- */
   .topbar {
-    height: 50px; display: flex; align-items: center; gap: 18px;
-    padding: 0 22px; background: var(--panel); border-bottom: 1px solid var(--line);
+    height: 54px; display: flex; align-items: center; gap: 16px;
+    padding: 0 22px; background: rgba(255, 255, 255, 0.88);
+    backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--line);
   }
-  .logo { font-weight: 800; font-size: 15px; letter-spacing: 1px; }
-  .logo span { color: var(--accent); }
-  .half-switch { display: flex; align-items: center; gap: 4px; }
+  .logo {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-weight: 700; font-size: 15.5px; letter-spacing: 0.04em; color: var(--ink);
+  }
+  .logo-mark { width: 20px; height: 20px; flex: none; color: var(--accent); }
+  .logo-word { display: inline-flex; align-items: center; }
+  .logo-word span { color: var(--gold); margin: 0 2px; }
+  .half-switch {
+    display: inline-flex; align-items: center; gap: 2px;
+    background: var(--panel-2); border: 1px solid var(--line);
+    border-radius: 999px; padding: 3px;
+  }
   .half-switch button {
-    border: 1px solid var(--line); background: var(--panel-2); color: var(--ink-2);
-    width: 22px; height: 22px; border-radius: 6px; font-size: 13px; line-height: 1;
+    border: 0; background: transparent; color: var(--ink-2);
+    width: 26px; height: 26px; border-radius: 999px; font-size: 14px; line-height: 1;
+    display: inline-flex; align-items: center; justify-content: center;
+    transition: background .15s var(--ease), color .15s var(--ease);
   }
-  .half-switch button:hover { color: var(--accent); border-color: var(--accent); }
-  .half-switch .hl { font-size: 12.5px; font-weight: 600; min-width: 86px; text-align: center; }
-  .pos { font-size: 12.5px; color: var(--ink-2); }
-  .pos b { color: var(--ink); }
-  .pos .chip { background: var(--accent-soft); color: var(--accent); font-weight: 600; font-size: 11.5px; border-radius: 6px; padding: 2px 8px; margin: 0 4px; }
+  .half-switch button:hover { background: var(--panel); color: var(--accent); box-shadow: var(--shadow-xs); }
+  .half-switch .hl {
+    font-size: 12.5px; font-weight: 600; min-width: 92px; text-align: center;
+    color: var(--ink); font-variant-numeric: tabular-nums;
+  }
+  .pos { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .pos b { color: var(--ink); font-weight: 600; }
+  .pos .chip {
+    background: var(--accent-soft); color: var(--accent); font-weight: 600;
+    font-size: 11.5px; border-radius: 999px; padding: 2.5px 9px; margin: 0 2px;
+  }
+  .pos .pos-sub { color: var(--ink-3); font-size: 12px; }
   .ghost-btn {
-    margin-left: auto; border: 1px solid var(--line); background: none; color: var(--ink-2);
-    font-size: 12px; border-radius: 8px; padding: 6px 12px;
+    margin-left: auto; border: 1px solid var(--line-strong); background: var(--panel); color: var(--ink-2);
+    font-size: 12px; font-weight: 500; border-radius: 999px; padding: 6px 14px;
+    box-shadow: var(--shadow-xs); transition: all .16s var(--ease);
   }
-  .ghost-btn:hover { color: var(--accent); border-color: var(--accent); }
+  .ghost-btn:hover { color: var(--accent); border-color: rgba(34, 90, 73, 0.35); background: var(--accent-soft); }
 
   .layout {
-    display: grid; grid-template-columns: 168px minmax(0,1fr) 292px;
-    gap: 14px; height: calc(100vh - 50px); padding: 16px 20px;
+    display: grid; grid-template-columns: 186px minmax(0, 1fr) 316px;
+    gap: 16px; height: calc(100vh - 54px); padding: 16px 20px;
   }
 
   /* ---------- 左：年度周导航 ---------- */
   .minimap {
-    background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
-    overflow-y: auto; padding: 14px 10px 14px 14px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm); overflow-y: auto; padding: 14px 12px 16px;
   }
-  .mm-year { font-size: 11px; font-weight: 700; letter-spacing: 2px; color: var(--ink-3); margin-bottom: 12px; }
-  .mm-month { margin-bottom: 14px; }
-  .mm-mname { font-size: 12px; font-weight: 600; color: var(--ink-3); display: flex; align-items: center; justify-content: space-between; margin-bottom: 5px; padding: 0 6px; }
+  .mm-year {
+    font-size: 11px; font-weight: 700; letter-spacing: 0.14em; color: var(--accent);
+    margin-bottom: 10px; padding: 0 4px;
+  }
+  .mm-dow {
+    display: grid; grid-template-columns: repeat(7, 1fr);
+    position: sticky; top: -14px; z-index: 2; background: var(--panel);
+    padding: 6px 0 7px; margin-bottom: 10px; border-bottom: 1px solid var(--line);
+  }
+  .mm-dow span { text-align: center; font-size: 9.5px; font-weight: 600; color: var(--ink-3); }
+  .mm-month { margin-bottom: 10px; }
+  .mm-mname {
+    font-size: 11.5px; font-weight: 700; color: var(--ink-2);
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 4px; padding: 0 4px;
+  }
   .mm-month.now .mm-mname { color: var(--accent); }
-  .mm-mname .nowdot { font-size: 9.5px; background: var(--accent); color: #fff; border-radius: 4px; padding: 1px 5px; font-weight: 700; }
-  .mm-dow { display: grid; grid-template-columns: repeat(7,1fr); margin-bottom: 4px; padding: 0 2px; }
-  .mm-dow span { text-align: center; font-size: 9px; color: var(--ink-3); }
-  .mm-grid { display: grid; grid-template-columns: repeat(7,1fr); }
+  .mm-mname .nowdot {
+    font-size: 9.5px; background: var(--accent-soft); color: var(--accent);
+    border-radius: 999px; padding: 1.5px 6px; font-weight: 700;
+  }
+  .mm-grid { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 1.5px; }
   .mm-grid i, .mm-grid button {
     display: flex; align-items: center; justify-content: center;
-    height: 21px; font-size: 10px; font-style: normal; color: var(--ink-2);
-    border-radius: 4px; position: relative;
+    height: 20px; font-size: 10.5px; font-style: normal; color: var(--ink-2);
+    border-radius: 6px; position: relative; font-variant-numeric: tabular-nums;
   }
-  .mm-grid button { cursor: pointer; border: 0; background: none; min-width: 0; }
-  .mm-grid button:hover { background: var(--panel-2); }
+  .mm-grid button {
+    cursor: pointer; border: 0; background: none; min-width: 0;
+    transition: background .14s var(--ease), color .14s var(--ease);
+  }
+  .mm-grid button:hover { background: var(--panel-hover); color: var(--ink); }
   .mm-grid button.f::after {
-    content: ""; position: absolute; bottom: 1.5px;
-    width: 3px; height: 3px; border-radius: 50%; background: var(--gold);
+    content: ""; position: absolute; bottom: 2px;
+    width: 3.5px; height: 3.5px; border-radius: 50%; background: var(--gold);
   }
-  .mm-grid button.current-week { background: var(--accent-soft); border-radius: 3px; }
+  .mm-grid button.current-week { background: var(--accent-soft); color: var(--accent); font-weight: 600; border-radius: 5px; }
   .mm-grid button.wk-sel { box-shadow: inset 0 0 0 1.5px var(--gold); }
-  .mm-grid button.today { background: var(--accent); color: #fff; font-weight: 700; }
+  .mm-grid button.today {
+    background: var(--accent); color: #fff; font-weight: 700;
+    border-radius: 7px; box-shadow: 0 2px 6px rgba(34, 90, 73, 0.30);
+  }
   .mm-grid button.today::after { background: #fff; }
-  .mm-anchor { margin-top: 4px; text-align: center; }
-  .mm-anchor button { border: none; background: none; font-size: 11px; color: var(--accent); }
-  .mm-anchor button:hover { text-decoration: underline; }
+  .mm-anchor { margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--line); text-align: center; }
+  .mm-anchor button {
+    border: 0; background: var(--panel-2); color: var(--accent); font-size: 11.5px; font-weight: 600;
+    padding: 6px 12px; border-radius: 999px; width: 100%;
+    transition: background .15s var(--ease);
+  }
+  .mm-anchor button:hover { background: var(--accent-soft); }
 
   /* ---------- 中：周焦点手风琴 ---------- */
-  .weeks { overflow-y: auto; padding-right: 4px; display: flex; flex-direction: column; gap: 12px; padding-bottom: 40px; }
+  .weeks { overflow-y: auto; padding-right: 4px; display: flex; flex-direction: column; gap: 12px; padding-bottom: 44px; }
   .weeks > * { flex-shrink: 0; }
 
   .wk-past {
-    background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden;
+    background: rgba(255, 255, 255, 0.80); border: 1px solid var(--line); border-radius: var(--radius-md);
+    overflow: hidden; transition: background .18s var(--ease), border-color .18s var(--ease), box-shadow .18s var(--ease);
   }
+  .wk-past:hover { background: var(--panel); box-shadow: var(--shadow-xs); }
   .wk-bar {
-    padding: 11px 16px; display: flex; align-items: center; gap: 12px;
+    padding: 11px 16px; display: flex; align-items: center; gap: 10px;
     cursor: pointer; color: var(--ink-2); font-size: 12.5px; user-select: none;
+    transition: background .15s var(--ease);
   }
   .wk-bar:hover { background: var(--panel-2); }
-  .wk-bar .wn { font-weight: 700; color: var(--ink); font-size: 13px; }
-  .wk-bar .ok { color: var(--olive); }
-  .wk-bar .dim { color: var(--ink-3); }
-  .wk-bar .chev { margin-left: auto; color: var(--ink-3); font-size: 11px; }
-  .wk-detail { border-top: 1px dashed var(--line); display: grid; grid-template-columns: 250px 1fr; background: var(--panel-2); }
-  .wk-past.sel, .wk-next.sel { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
+  .wk-bar .wn {
+    font-weight: 700; color: var(--ink); font-size: 12px;
+    background: var(--panel-2); border: 1px solid var(--line); border-radius: 7px; padding: 2px 8px;
+  }
+  .wk-bar .ok {
+    color: var(--olive); background: var(--olive-soft); font-weight: 600;
+    font-size: 11.5px; padding: 2px 8px; border-radius: 999px;
+  }
+  .wk-bar .dim { color: var(--ink-3); font-size: 12px; }
+  .wk-bar .chev { margin-left: auto; color: var(--ink-3); font-size: 11px; font-weight: 500; }
+  .wk-head-row { display: contents; }
+  .wk-pager, .future-badge { display: none; }
+  .wk-past.collapsed .wk-detail { display: none; }
+  .wk-detail { border-top: 1px solid var(--line); display: grid; grid-template-columns: 236px minmax(0, 1fr); background: var(--panel); }
+  .wk-past.sel, .wk-next.sel { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(184, 111, 33, 0.16); }
 
   /* 当前周大卡 */
   .wk-now {
-    background: var(--panel); border: 1.5px solid var(--accent); border-radius: 16px;
-    box-shadow: 0 8px 26px rgba(194,82,30,.10); overflow: hidden; flex: none;
+    background: var(--panel); border: 1px solid rgba(34, 90, 73, 0.18); border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-md); overflow: hidden; flex: none; position: relative;
   }
-  .wk-now-head { display: flex; align-items: baseline; gap: 12px; padding: 16px 22px 12px; }
-  .wk-now-head .wn { font-size: 22px; font-weight: 800; }
-  .wk-now-head .wr { font-size: 12px; color: var(--ink-3); }
-  .wk-now-head .badge { background: var(--accent); color: #fff; font-size: 10.5px; font-weight: 700; border-radius: 12px; padding: 2.5px 10px; letter-spacing: 1px; }
-  .wk-now-head .prog { margin-left: auto; font-size: 11.5px; color: var(--ink-2); }
-  .wk-now-head .prog b { color: var(--accent); }
-  .wk-now-body { display: grid; grid-template-columns: 250px 1fr; border-top: 1px solid var(--line); }
+  .wk-now::before {
+    content: ""; display: block; height: 3px; width: 100%;
+    background: linear-gradient(90deg, var(--accent) 0%, var(--slate) 58%, var(--gold) 100%);
+  }
+  .wk-now-head {
+    display: flex; align-items: center; gap: 10px; padding: 16px 20px 14px;
+    transition: background .15s var(--ease);
+  }
+  .wk-now-head:hover { background: rgba(246, 248, 245, 0.55); }
+  .wk-now-head .wn { font-size: 21px; font-weight: 800; letter-spacing: -0.02em; color: var(--ink); }
+  .wk-now-head .wr { font-size: 12.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+  .wk-now-head .badge {
+    background: var(--accent); color: #fff; font-size: 10.5px; font-weight: 600;
+    border-radius: 999px; padding: 3px 10px; letter-spacing: 0.06em;
+  }
+  .wk-now-head .prog {
+    margin-left: auto; font-size: 11.5px; color: var(--ink-2);
+    background: var(--panel-2); border: 1px solid var(--line);
+    border-radius: 999px; padding: 4px 12px; font-variant-numeric: tabular-nums;
+  }
+  .wk-now-head .prog b { color: var(--accent); font-weight: 700; }
+  .wk-now-body { display: grid; grid-template-columns: 236px minmax(0, 1fr); border-top: 1px solid var(--line); }
 
-  .goals-pane { padding: 13px 16px; border-right: 1px solid var(--line); background: var(--panel-2); }
-  .goals-pane h4 { font-size: 11px; letter-spacing: 2px; color: var(--olive); font-weight: 700; margin-bottom: 6px; }
-  .gline { display: flex; gap: 8px; align-items: flex-start; padding: 6px 4px; font-size: 13px; line-height: 1.5; border-radius: 7px; }
-  .gline:hover { background: #f3efe2; }
+  .goals-pane { padding: 15px 16px; border-right: 1px solid var(--line); background: var(--panel-2); }
+  .goals-pane h4 {
+    font-size: 11px; letter-spacing: 0.14em; color: var(--accent); font-weight: 700; margin-bottom: 8px;
+  }
+  .gline {
+    display: flex; gap: 9px; align-items: flex-start; padding: 7px 8px; font-size: 13px; line-height: 1.5;
+    border-radius: var(--radius-sm); transition: background .14s var(--ease), box-shadow .14s var(--ease);
+  }
+  .gline:hover { background: var(--panel); box-shadow: var(--shadow-xs); }
   .gline.reorderable { touch-action: none; }
   .gline.dragging {
-    position: relative; z-index: 2; background: var(--accent-soft); opacity: .72;
-    box-shadow: 0 2px 8px rgba(44,40,35,.14);
+    position: relative; z-index: 2; background: var(--accent-soft); opacity: .92;
+    box-shadow: var(--shadow-md);
   }
   .gline.dragging, .gline.dragging .tx { cursor: grabbing; }
   .goals-pane.reordering { user-select: none; }
-  .gline .chk {
-    width: 14px; height: 14px; margin-top: 3px; flex: none; padding: 0;
-    border: 1.5px solid #c8c2b0; border-radius: 5px; background: none;
-    font-size: 9px; color: #fff; line-height: 1;
+  .gline .chk, .titem .chk, .goal-mini .chk {
+    width: 16px; height: 16px; margin-top: 2px; flex: none; padding: 0;
+    border: 1.5px solid #bcc6c1; border-radius: 5px; background: var(--panel);
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 10px; font-weight: 700; color: #fff; line-height: 1;
+    transition: all .15s var(--ease);
   }
+  .gline .chk:hover, .titem .chk:hover, .goal-mini .chk:hover { border-color: var(--olive); }
   .gline.done .tx { color: var(--ink-3); text-decoration: line-through; }
   .gline.done .chk { background: var(--olive); border-color: var(--olive); }
   .gline .tx { cursor: text; flex: 1; min-width: 0; }
-  .gline .del { border: none; background: none; color: var(--ink-3); font-size: 13px; padding: 0 3px; opacity: 0; flex: none; }
+  .gline .del {
+    border: none; background: none; color: var(--ink-3); font-size: 14px;
+    width: 20px; height: 20px; border-radius: 6px; opacity: 0; flex: none;
+    display: inline-flex; align-items: center; justify-content: center;
+    transition: opacity .14s, background .14s, color .14s;
+  }
   .gline:hover .del { opacity: 1; }
-  .gline .del:hover { color: #b3402a; }
+  .gline .del:hover { color: var(--danger); background: var(--danger-soft); }
   .gedit-input, .mit-input {
-    width: 100%; border: 1px solid var(--accent); border-radius: 6px; background: #fff;
-    font-size: 12.5px; padding: 3px 7px; color: var(--ink);
+    width: 100%; border: 1.5px solid var(--accent); border-radius: 8px; background: #fff;
+    font-size: 12.5px; padding: 4px 8px; color: var(--ink);
+    box-shadow: 0 0 0 3px var(--accent-ring);
   }
   .gadd-input {
-    width: 100%; margin-top: 8px; border: none; background: transparent;
-    font-size: 12.5px; color: var(--ink); padding: 5px 4px;
+    width: 100%; margin-top: 10px; border: 1px dashed var(--line-strong); border-radius: var(--radius-sm);
+    background: rgba(255, 255, 255, 0.72); font-size: 12.5px; color: var(--ink); padding: 7px 10px;
+    transition: all .16s var(--ease);
   }
+  .gadd-input:hover { background: var(--panel); border-color: rgba(34, 90, 73, 0.32); }
+  .gadd-input:focus { background: var(--panel); border-style: solid; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-ring); }
   .gadd-input::placeholder { color: var(--ink-3); }
 
-  .days-pane { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); min-width: 0; }
-  .dp { padding: 11px 9px 12px; border-right: 1px solid var(--line); min-height: 96px; }
+  .days-pane { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); min-width: 0; background: var(--panel); }
+  .dp {
+    padding: 12px 8px 13px; border-right: 1px solid var(--line); min-height: 114px;
+    display: flex; flex-direction: column; transition: background .15s var(--ease);
+  }
   .dp:last-child { border-right: none; }
-  .dp .dh { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
-  .dp .dn { font-size: 13px; font-weight: 700; color: var(--ink-2); }
-  .dp .dow { font-size: 10px; color: var(--ink-3); }
-  .dp.today { background: var(--gold-soft); }
-  .dp.today .dn, .dp.today .dow { color: var(--accent); }
-  .dp .mit { font-size: 11.5px; line-height: 1.45; cursor: text; border-radius: 4px; padding: 2px 3px; margin: -2px -3px; }
-  .dp .mit:hover { background: rgba(185,138,29,.08); }
-  .dp .mit::before { content: "★ "; color: var(--gold); }
-  .dp .mit.none { color: var(--ink-3); }
-  .dp .mit.none::before { content: "☆ "; color: #d8d2c2; }
+  .dp:hover { background: #fafbf9; }
+  .dp .dh { display: flex; justify-content: space-between; align-items: center; margin-bottom: 9px; gap: 4px; }
+  .dp .dn { font-size: 13.5px; font-weight: 700; color: var(--ink-2); }
+  .dp .dow { font-size: 10.5px; font-weight: 500; color: var(--ink-3); }
+  .dp.today {
+    background: linear-gradient(180deg, #fffaf1 0%, #fffdf9 100%);
+    box-shadow: inset 0 2px 0 var(--gold);
+  }
+  .dp.today:hover { background: linear-gradient(180deg, #fef6e7 0%, #fffdf8 100%); }
+  .dp.today .dn { color: var(--gold); }
+  .dp.today .dow {
+    background: var(--gold); color: #fff; font-size: 9.5px; font-weight: 600;
+    padding: 1.5px 5px; border-radius: 999px;
+  }
+  .dp .mit {
+    font-size: 11.5px; line-height: 1.5; cursor: text; border-radius: 7px;
+    padding: 4px 4px; margin: -4px -4px; color: var(--ink);
+    transition: background .14s var(--ease);
+  }
+  .dp .mit:hover { background: rgba(184, 111, 33, 0.09); }
+  .dp .mit::before { content: "✦ "; color: var(--gold); font-size: 9.5px; }
+  .dp .mit.none { color: var(--ink-3); font-size: 11px; }
+  .dp .mit.none::before { content: "✧ "; color: #c8d0cc; font-size: 9.5px; }
   .wk-past .dp .mit { color: var(--ink-2); }
-  .wk-past .days-pane { opacity: .85; }
+  .wk-past .days-pane { opacity: .90; }
 
   /* 未来周 */
-  .wk-next { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; }
-  .wk-next .nh { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
-  .wk-next .wn { font-size: 14px; font-weight: 700; }
-  .wk-next .wr { font-size: 11px; color: var(--ink-3); }
+  .wk-next {
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-md);
+    padding: 13px 16px; box-shadow: var(--shadow-xs);
+    transition: border-color .16s var(--ease), box-shadow .16s var(--ease);
+  }
+  .wk-next:hover { border-color: var(--line-strong); }
+  .wk-next .nh { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .wk-next .wn {
+    font-size: 12.5px; font-weight: 700; color: var(--ink);
+    background: var(--panel-2); border: 1px solid var(--line); border-radius: 7px; padding: 2px 8px;
+  }
+  .wk-next .wr { font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
   .wk-next .nudge { margin-left: auto; font-size: 11px; color: var(--ink-3); }
-  .ngoals { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ngoals { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
   .chip-goal {
     display: inline-flex; align-items: center; gap: 6px;
-    font-size: 12px; color: var(--ink);
-    border: 1px solid var(--line); background: var(--panel-2); border-radius: 7px; padding: 4px 10px;
+    font-size: 12.5px; color: var(--ink);
+    border: 1px solid var(--line); background: var(--panel-2); border-radius: 999px; padding: 5px 12px;
+    transition: border-color .14s, background .14s;
   }
+  .chip-goal:hover { background: var(--panel-hover); border-color: var(--line-strong); }
   .chip-goal .tx { cursor: text; }
-  .chip-goal .del { border: none; background: none; color: var(--ink-3); font-size: 12px; padding: 0; opacity: 0; }
-  .chip-goal:hover .del { opacity: 1; }
-  .chip-goal .del:hover { color: #b3402a; }
-  .nadd-input {
-    border: 1px dashed var(--line); background: none; border-radius: 7px;
-    font-size: 12px; color: var(--ink); padding: 4px 10px; min-width: 150px;
+  .chip-goal .del {
+    border: none; background: none; color: var(--ink-3); font-size: 13px; padding: 0 2px; opacity: 0;
+    transition: opacity .14s, color .14s;
   }
+  .chip-goal:hover .del { opacity: 1; }
+  .chip-goal .del:hover { color: var(--danger); }
+  .nadd-input {
+    border: 1px dashed var(--line-strong); background: transparent; border-radius: 999px;
+    font-size: 12px; color: var(--ink); padding: 5px 12px; min-width: 152px;
+    transition: all .16s var(--ease);
+  }
+  .nadd-input:hover { border-color: rgba(34, 90, 73, 0.35); background: var(--panel-2); }
+  .nadd-input:focus { border-style: solid; border-color: var(--accent); background: var(--panel); box-shadow: 0 0 0 3px var(--accent-ring); }
   .nadd-input::placeholder { color: var(--ink-3); }
 
   /* ---------- 右栏 ---------- */
-  .rail { overflow-y: auto; display: flex; flex-direction: column; gap: 12px; min-height: 0; padding-bottom: 20px; }
+  .rail { overflow-y: auto; display: flex; flex-direction: column; gap: 12px; min-height: 0; padding-bottom: 24px; padding-right: 2px; }
   .rail > * { flex-shrink: 0; }
-  .box { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 13px 15px; }
-  .box h2 { font-size: 12.5px; font-weight: 700; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
-  .box h2 .cnt { font-size: 10.5px; font-weight: 500; color: var(--ink-3); background: var(--panel-2); border-radius: 8px; padding: 1px 7px; }
-  .box h2 .cnt.link { color: var(--accent); cursor: pointer; }
-  .box h2 .cnt.link:hover { text-decoration: underline; }
-  .box h2 .mini-add {
-    margin-left: auto; border: none; background: none; color: var(--ink-3); font-size: 15px; padding: 0 3px;
+  .box {
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-lg);
+    padding: 14px 16px; box-shadow: var(--shadow-sm);
   }
-  .box h2 .mini-add:hover { color: var(--accent); }
+  .box h2 {
+    font-size: 13px; font-weight: 700; margin-bottom: 10px; color: var(--ink);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .sec-ico {
+    width: 24px; height: 24px; border-radius: 7px; flex: none;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: var(--accent-soft); color: var(--accent);
+  }
+  .sec-ico svg { width: 14px; height: 14px; }
+  .sec-ico.today { background: var(--gold-soft); color: var(--gold); }
+  .sec-ico.half { background: var(--olive-soft); color: var(--olive); }
+  .sec-ico.week { background: var(--slate-soft); color: var(--slate); }
+  .sec-ico.long { background: var(--accent-soft); color: var(--accent); }
+  .box h2 .cnt {
+    font-size: 11px; font-weight: 600; color: var(--ink-2); background: var(--panel-2);
+    border: 1px solid var(--line); border-radius: 999px; padding: 1.5px 8px;
+    font-variant-numeric: tabular-nums;
+  }
+  .box h2 .cnt:empty { display: none; }
+  .box h2 .cnt.link { color: var(--accent); background: var(--accent-soft); border-color: transparent; cursor: pointer; }
+  .box h2 .cnt.link:hover { background: #d8ebe3; }
+  .box h2 .mini-add {
+    margin-left: auto; width: 28px; height: 28px; border-radius: 8px;
+    border: 1px solid rgba(34, 90, 73, 0.16); background: var(--accent-soft); color: var(--accent);
+    font-size: 16px; line-height: 1; display: inline-flex; align-items: center; justify-content: center;
+    transition: all .15s var(--ease);
+  }
+  .box h2 .mini-add:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
 
-  .goal-mini { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 8px; padding: 4px 6px; border-radius: 8px; }
+  .goal-mini {
+    display: flex; align-items: flex-start; gap: 9px; margin-bottom: 6px; padding: 6px 8px;
+    border-radius: var(--radius-sm); transition: background .14s var(--ease);
+  }
+  .goal-mini:last-child { margin-bottom: 0; }
   .goal-mini:hover { background: var(--panel-2); }
   .goal-mini .tx { flex: 1; min-width: 0; }
   .goal-mini.done .gm-t { text-decoration: line-through; color: var(--ink-3); }
-  .goal-mini .gm-t { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; gap: 8px; }
+  .goal-mini .gm-t { display: flex; justify-content: space-between; font-size: 12.5px; margin-bottom: 2px; gap: 8px; line-height: 1.45; }
   .goal-mini .gm-t b { font-weight: 600; }
   .goal-mini .gm-t span { color: var(--ink-3); font-size: 11px; white-space: nowrap; }
-  .goal-mini .gm-n { font-size: 10.5px; color: var(--ink-3); margin-bottom: 4px; }
-  .time-progress { margin: 8px 0 12px; }
-  .time-progress > div { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; color: var(--ink-2); margin-bottom: 5px; }
-  .time-progress strong { color: var(--accent); font-variant-numeric: tabular-nums; }
-  .time-progress progress { display: block; appearance: none; width: 100%; height: 4px; border: 0; border-radius: 2px; overflow: hidden; background: var(--line); color: var(--accent); }
-  .time-progress progress::-webkit-progress-bar { background: var(--line); }
-  .time-progress progress::-webkit-progress-value { background: var(--accent); }
-  .time-progress progress::-moz-progress-bar { background: var(--accent); }
-  .empty-hint { font-size: 12px; color: var(--ink-3); line-height: 1.7; padding: 2px 0 6px; }
+  .goal-mini .gm-n { font-size: 11px; color: var(--ink-3); line-height: 1.45; }
 
+  .time-progress { margin: 8px 0 12px; }
+  .time-progress > div { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; color: var(--ink-2); margin-bottom: 6px; }
+  .time-progress strong { color: var(--accent); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .time-progress progress {
+    display: block; appearance: none; width: 100%; height: 5px; border: 0;
+    border-radius: 999px; overflow: hidden; background: rgba(34, 90, 73, 0.12); color: var(--accent);
+  }
+  .time-progress progress::-webkit-progress-bar { background: rgba(34, 90, 73, 0.12); border-radius: 999px; }
+  .time-progress progress::-webkit-progress-value { background: linear-gradient(90deg, var(--accent), var(--olive)); border-radius: 999px; }
+  .time-progress progress::-moz-progress-bar { background: linear-gradient(90deg, var(--accent), var(--olive)); border-radius: 999px; }
+  .empty-hint { font-size: 12px; color: var(--ink-3); line-height: 1.7; padding: 4px 2px 6px; }
+
+  /* 目标一览 */
   .overview { padding: 0; overflow: hidden; }
-  .overview-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 12px; }
+  .overview-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 11px 14px; border-bottom: 1px solid var(--line); background: var(--panel);
+  }
   .overview-head h2 { margin: 0; }
   .period-tabs {
     display: grid; grid-template-columns: repeat(3, 1fr); position: relative; isolation: isolate;
-    padding: 2px; border-radius: 6px; background: var(--panel-2); border: 1px solid var(--line);
+    padding: 3px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line);
   }
   .period-tabs::before {
-    content: ''; position: absolute; z-index: -1; top: 2px; bottom: 2px; left: 2px;
-    width: calc((100% - 4px) / 3); transform: translateX(calc(var(--page, 0) * 100%));
-    border-radius: 4px; background: var(--panel); box-shadow: 0 1px 3px #40351a30; transition: transform .18s;
+    content: ''; position: absolute; z-index: -1; top: 3px; bottom: 3px; left: 3px;
+    width: calc((100% - 6px) / 3); transform: translateX(calc(var(--page, 0) * 100%));
+    border-radius: 7px; background: var(--panel); box-shadow: 0 1px 4px rgba(20, 32, 28, 0.12);
+    transition: transform .22s var(--ease);
   }
-  .period-tabs button { border: 0; background: none; color: var(--ink-2); padding: 4px 8px; font-size: 12px; }
-  .period-tabs button[aria-selected=true] { color: var(--ink); font-weight: 600; }
+  .period-tabs button {
+    border: 0; background: none; color: var(--ink-2); padding: 4px 10px; font-size: 11.5px; font-weight: 500;
+    transition: color .15s;
+  }
+  .period-tabs button[aria-selected=true] { color: var(--ink); font-weight: 700; }
   .goal-pages {
     display: flex; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain;
     scrollbar-width: none; background: var(--panel-2);
   }
   .goal-pages::-webkit-scrollbar { display: none; }
   .goal-page {
-    flex: 0 0 100%; min-width: 0; min-height: 142px; padding: 12px 15px;
+    flex: 0 0 100%; min-width: 0; min-height: 152px; padding: 15px 16px;
     scroll-snap-align: start; scroll-snap-stop: always; display: flex; flex-direction: column;
-    --tint: 246, 251, 245; --period-color: #305944;
-    background: linear-gradient(90deg, rgba(var(--tint),.93), rgba(var(--tint),.74)),
+    --tint: 243, 249, 246; --period-color: #215745;
+    background: linear-gradient(108deg, rgba(var(--tint), .94) 0%, rgba(var(--tint), .84) 55%, rgba(var(--tint), .65) 100%),
       url('goal-landscape.jpg') center 74% / cover;
   }
-  #overviewWeek { --tint: 242, 248, 253; --period-color: #365577; }
-  #overviewHalf { --tint: 253, 247, 239; --period-color: #814d2e; }
-  .period-label, .period-foot { font-size: 11px; font-weight: 600; color: var(--period-color); }
-  .period-mit { margin: auto 0; font-size: 19px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere;
-    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  #overviewWeek { --tint: 241, 247, 252; --period-color: #2a5377; }
+  #overviewHalf { --tint: 253, 247, 239; --period-color: #8f4e22; }
+  .period-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .period-label, .period-foot { font-size: 11px; font-weight: 600; color: var(--period-color); letter-spacing: 0.02em; }
+  .period-edit-hint { font-size: 10.5px; font-weight: 500; color: var(--period-color); opacity: 0.72; }
+  .period-mit-btn {
+    margin: auto 0; border: 0; background: none; text-align: left; font: inherit;
+    font-size: 19px; font-weight: 700; line-height: 1.45; letter-spacing: -0.01em;
+    color: var(--ink); overflow-wrap: anywhere; cursor: text;
+    padding: 6px 8px; margin-left: -8px; margin-right: -8px; width: calc(100% + 16px);
+    border-radius: 10px; transition: background .14s var(--ease);
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .period-mit-btn:hover { background: rgba(34, 90, 73, 0.08); }
+  .period-mit-btn.is-empty { font-size: 14px; font-weight: 500; color: var(--ink-2); }
+  .period-mit-input {
+    margin: auto 0; width: 100%; border: 1.5px solid var(--accent); border-radius: 10px;
+    background: rgba(255, 255, 255, 0.94); font-size: 16px; font-weight: 600;
+    padding: 8px 11px; color: var(--ink); box-shadow: 0 0 0 3px var(--accent-ring);
+  }
+  .period-mit {
+    margin: auto 0; font-size: 19px; font-weight: 700; line-height: 1.45; letter-spacing: -0.01em;
+    color: var(--ink); overflow-wrap: anywhere;
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+  }
   .period-empty { margin: auto 0; color: var(--ink-2); font-size: 13px; }
-  .period-list { list-style: none; margin: 5px 0; }
-  .period-list li { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 1.55; }
-  .period-list li::before { content: '○'; margin-right: 7px; color: var(--period-color); }
-  .period-list .done { color: var(--ink-2); text-decoration: line-through; }
+  .period-list { list-style: none; margin: 7px 0; }
+  .period-list li {
+    overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 1.68;
+    font-size: 13px; color: var(--ink); font-weight: 500;
+  }
+  .period-list li::before { content: '○'; margin-right: 7px; color: var(--period-color); font-weight: 700; }
+  .period-list .done { color: var(--ink-2); text-decoration: line-through; font-weight: 400; }
   .period-list .done::before { content: '✓'; }
-  .period-foot { margin-top: auto; }
+  .period-foot { margin-top: auto; opacity: 0.92; }
   @media (prefers-reduced-motion: reduce) { .period-tabs::before { transition: none; } }
 
-  .day-heading time { margin-left: auto; color: var(--ink-2); font-weight: 400; font-size: 12px; }
-  .todo-add { margin-left: auto; flex: none; width: 36px; height: 36px; border-radius: 6px;
-    background: var(--accent-soft); border: 1px solid var(--accent); color: var(--accent); font-size: 24px; line-height: 1; }
-  .day-heading .todo-add { margin-left: 0; }
-  .entry-status { font-size: 11px; color: var(--olive); font-weight: 500; }
-  .entry-status:empty { display: none; }
-  .repeat-list button, .rule-actions button {
-    color: var(--accent); background: none; border: 0; padding: 5px 7px; font: inherit;
+  /* 待办合集容器（桌面端保持三张独立卡片，移动端合并为可滑动切换卡片） */
+  .todo-hub, .todo-pages { display: contents; }
+  .todo-hub-head { display: none; }
+  .rail .overview { order: 0; }
+  .rail #todayTodoSection { order: 1; }
+  .rail .half-goals-box { order: 2; }
+  .rail #weekTodoSection { order: 3; }
+  .rail #longTodoSection { order: 4; }
+  .rail .rail-foot { order: 5; }
+
+  /* 待办与周期事件 */
+  .day-heading time {
+    margin-left: auto; color: var(--ink-2); font-weight: 500; font-size: 11.5px;
+    background: var(--panel-2); border-radius: 999px; padding: 2px 8px;
+    font-variant-numeric: tabular-nums;
   }
-  .repeat-settings { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 4px; }
-  .repeat-settings summary { cursor: pointer; color: var(--ink-2); font-size: 12px; font-weight: 600; padding: 4px 0; }
-  .repeat-settings summary span { font-weight: 400; }
-  .repeat-list li { display: flex; align-items: center; border-bottom: 1px solid var(--line); padding: 6px 0; gap: 4px; }
-  .repeat-list .rule-edit { text-align: left; color: var(--ink); flex: 1; overflow-wrap: anywhere; min-width: 0; }
-  .repeat-list small { display: block; color: var(--ink-2); margin-top: 3px; }
-  .repeat-form { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; padding-top: 10px; }
-  .repeat-form label { font-size: 12px; color: var(--ink-2); min-width: 0; }
-  .repeat-form input, .repeat-form select { display: block; width: 100%; min-width: 0; margin-top: 4px;
-    border-radius: 5px; border: 1px solid var(--line); color: var(--ink); background: var(--panel); padding: 6px; font: inherit; }
+  .todo-add {
+    margin-left: auto; flex: none; width: 30px; height: 30px; border-radius: 8px;
+    background: var(--accent-soft); border: 1px solid rgba(34, 90, 73, 0.16); color: var(--accent);
+    font-size: 18px; line-height: 1; display: inline-flex; align-items: center; justify-content: center;
+    transition: all .15s var(--ease);
+  }
+  .todo-add:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .day-heading .todo-add { margin-left: 0; }
+  .entry-status { font-size: 11px; color: var(--olive); font-weight: 600; }
+  .entry-status:empty { display: none; }
+
+  .repeat-list button, .rule-actions button {
+    color: var(--accent); background: none; border: 0; padding: 5px 9px; font: inherit; border-radius: 7px;
+    transition: background .14s var(--ease), color .14s var(--ease);
+  }
+  .repeat-settings { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 10px; }
+  .repeat-settings summary {
+    cursor: pointer; color: var(--ink-2); font-size: 12px; font-weight: 600; padding: 4px 2px;
+    list-style: none; display: flex; align-items: center; gap: 6px; user-select: none;
+  }
+  .repeat-settings summary::-webkit-details-marker { display: none; }
+  .repeat-settings summary::before {
+    content: "▸"; font-size: 10px; color: var(--ink-3); transition: transform .18s var(--ease);
+  }
+  .repeat-settings[open] summary::before { transform: rotate(90deg); color: var(--accent); }
+  .repeat-settings summary span { font-weight: 500; color: var(--ink-3); }
+  .repeat-list { list-style: none; margin-top: 6px; display: flex; flex-direction: column; gap: 6px; }
+  .repeat-list li {
+    display: flex; align-items: center; gap: 6px;
+    background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px;
+  }
+  .repeat-list .rule-edit {
+    text-align: left; color: var(--ink); flex: 1; overflow-wrap: anywhere; min-width: 0;
+    padding: 0; font-size: 12.5px; font-weight: 500;
+  }
+  .repeat-list .rule-edit:hover { color: var(--accent); }
+  .repeat-list small { display: block; color: var(--ink-3); margin-top: 2px; font-size: 11px; font-weight: 400; }
+  .repeat-list .rule-stop {
+    font-size: 11px; color: var(--ink-3); white-space: nowrap; padding: 4px 8px;
+    border-radius: 999px; background: var(--panel); border: 1px solid var(--line);
+  }
+  .repeat-list .rule-stop:hover { color: var(--danger); border-color: rgba(196, 67, 54, 0.3); background: var(--danger-soft); }
+
+  .repeat-form {
+    display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 8px;
+    padding: 12px; margin-top: 10px; background: var(--panel-2);
+    border: 1px solid var(--line); border-radius: 12px;
+  }
+  .repeat-form label { font-size: 11.5px; font-weight: 500; color: var(--ink-2); min-width: 0; }
+  .repeat-form input, .repeat-form select {
+    display: block; width: 100%; min-width: 0; margin-top: 4px;
+    border-radius: 8px; border: 1px solid var(--line-strong); color: var(--ink);
+    background: var(--panel); padding: 6px 8px; font: inherit; font-size: 12.5px;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .repeat-form input:focus, .repeat-form select:focus {
+    border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-ring);
+  }
   .repeat-form > label:first-child, .rule-actions, .interval-settings { grid-column: 1 / -1; }
   .interval-settings { min-width: 0; border: 0; }
-  .interval-settings > label { display: block; max-width: 120px; }
-  .phase-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(64px, .55fr) auto;
-    align-items: end; gap: 6px; margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--line); }
-  .phase-remove, #addPhase { border: 0; background: none; color: var(--accent); font: inherit; min-height: 32px; }
-  .phase-remove { width: 28px; font-size: 18px; }
-  #addPhase { margin-top: 4px; }
-  .rule-actions { display: flex; justify-content: flex-end; gap: 6px; }
-  .rule-actions button[type=submit] { background: var(--accent-soft); border-radius: 5px; }
-
-  .titem { display: flex; gap: 8px; align-items: flex-start; padding: 5px 4px; font-size: 12.5px; line-height: 1.5; border-radius: 7px; }
-  .titem:hover { background: var(--panel-2); }
-  .titem { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
-  .titem input { user-select: text; -webkit-user-select: text; }
-  .titem.dragging { background: var(--accent-soft); box-shadow: 0 2px 8px rgba(44,40,35,.14); opacity: .75; }
-  .titem.dragging, .titem.dragging .tx { cursor: grabbing; }
-  .titem .chk, .goal-mini .chk {
-    width: 14px; height: 14px; margin-top: 2px; flex: none; padding: 0;
-    border: 1.5px solid #c8c2b0; border-radius: 5px; background: none;
-    font-size: 9px; color: #fff; line-height: 1;
+  .interval-settings > label { display: block; max-width: 124px; }
+  .phase-row {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(64px, .55fr) auto;
+    align-items: end; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line-strong);
   }
+  .phase-remove, #addPhase { border: 0; background: none; color: var(--accent); font: inherit; min-height: 32px; font-size: 12px; font-weight: 600; }
+  .phase-remove { width: 28px; font-size: 18px; color: var(--ink-3); border-radius: 7px; }
+  .phase-remove:hover { color: var(--danger); background: var(--danger-soft); }
+  #addPhase { margin-top: 6px; padding: 4px 8px; border-radius: 7px; }
+  #addPhase:hover { background: var(--accent-soft); }
+  .rule-actions { display: flex; justify-content: flex-end; gap: 6px; margin-top: 2px; }
+  .rule-actions button { font-size: 12px; font-weight: 600; padding: 6px 12px; border-radius: 8px; }
+  .rule-actions button[type=button] { color: var(--ink-2); background: var(--panel); border: 1px solid var(--line-strong); }
+  .rule-actions button[type=submit] { background: var(--accent); color: #fff; }
+  .rule-actions button[type=submit]:hover { background: var(--accent-hover); }
+
+  .titem {
+    display: flex; gap: 9px; align-items: flex-start; padding: 6px 6px; font-size: 12.5px; line-height: 1.5;
+    border-radius: var(--radius-sm); transition: background .14s var(--ease);
+    -webkit-touch-callout: none; user-select: none; -webkit-user-select: none;
+  }
+  .titem:hover { background: var(--panel-2); }
+  .titem input { user-select: text; -webkit-user-select: text; }
+  .titem.dragging { background: var(--accent-soft); box-shadow: var(--shadow-md); opacity: .94; }
+  .titem.dragging, .titem.dragging .tx { cursor: grabbing; }
   .titem.done .tx { color: var(--ink-3); text-decoration: line-through; }
   .titem.done .chk, .goal-mini.done .chk { background: var(--olive); border-color: var(--olive); }
   .titem .tx { flex: 1; min-width: 0; cursor: text; }
   .titem .del, .titem .promote {
-    border: none; background: none; font-size: 11px; padding: 0 3px; opacity: 0; flex: none;
+    border: none; background: none; font-size: 11px; padding: 2px 6px; opacity: 0; flex: none;
+    border-radius: 999px; transition: opacity .14s, background .14s, color .14s;
   }
   .titem:hover .del, .titem:hover .promote { opacity: 1; }
-  .titem .del { color: var(--ink-3); font-size: 13px; }
-  .titem .del:hover { color: #b3402a; }
-  .titem .promote { color: var(--accent); }
-  .titem .promote:hover { text-decoration: underline; }
+  .titem .del { color: var(--ink-3); font-size: 14px; width: 22px; height: 22px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; }
+  .titem .del:hover { color: var(--danger); background: var(--danger-soft); }
+  .titem .promote { color: var(--accent); background: var(--accent-soft); font-weight: 500; }
+  .titem .promote:hover { background: var(--accent); color: #fff; }
+
   .bare-input {
-    width: 100%; border: 1px solid var(--accent); background: var(--panel); font-size: 14px;
-    color: var(--ink); padding: 8px; border-radius: 6px; margin-bottom: 6px;
+    width: 100%; border: 1.5px solid var(--accent); background: var(--panel); font-size: 13.5px;
+    color: var(--ink); padding: 8px 11px; border-radius: 10px; margin-bottom: 8px;
+    box-shadow: 0 0 0 3px var(--accent-ring);
   }
   .bare-input::placeholder { color: var(--ink-3); }
 
-  .rail-foot { text-align: center; font-size: 11px; color: var(--ink-3); padding-bottom: 6px; }
-  .rail-foot a { color: var(--ink-3); text-decoration: none; }
-  .rail-foot a:hover { color: var(--accent); }
+  .rail-foot {
+    text-align: center; font-size: 11.5px; color: var(--ink-3); padding: 4px 0 10px;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .rail-foot a {
+    color: var(--ink-2); text-decoration: none; padding: 4px 10px; border-radius: 999px;
+    transition: background .15s, color .15s;
+  }
+  .rail-foot a:hover { color: var(--accent); background: var(--accent-soft); }
 
   /* ---------- 弹窗 / 提示 ---------- */
   .mask {
-    position: fixed; inset: 0; background: rgba(44,40,35,.35);
+    position: fixed; inset: 0; background: rgba(18, 28, 24, 0.36);
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
     display: flex; align-items: center; justify-content: center; z-index: 100;
   }
   .modal {
-    background: var(--panel); border-radius: 16px; padding: 22px 24px; width: 340px;
-    box-shadow: 0 20px 60px rgba(44,40,35,.25);
+    background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 24px 26px; width: 356px;
+    box-shadow: var(--shadow-lg);
   }
-  .modal h3 { font-size: 15px; margin-bottom: 16px; }
-  .modal label { display: block; font-size: 12px; color: var(--ink-2); margin-bottom: 12px; }
+  .modal h3 { font-size: 16px; font-weight: 700; margin-bottom: 18px; color: var(--ink); }
+  .modal label { display: block; font-size: 12px; font-weight: 500; color: var(--ink-2); margin-bottom: 14px; }
   .modal input[type=text] {
-    width: 100%; margin-top: 5px; border: 1px solid var(--line); border-radius: 8px;
-    padding: 8px 10px; font-size: 13px; color: var(--ink); background: var(--panel-2);
+    width: 100%; margin-top: 6px; border: 1px solid var(--line-strong); border-radius: 10px;
+    padding: 9px 12px; font-size: 13.5px; color: var(--ink); background: var(--panel-2);
+    transition: border-color .15s, background .15s, box-shadow .15s;
   }
-  .modal input[type=text]:focus { border-color: var(--accent); background: #fff; }
-  .modal .completion-row { display: flex; align-items: center; gap: 8px; }
-  .modal input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--olive); }
-  .modal .m-btns { display: flex; gap: 8px; margin-top: 8px; }
-  .modal .m-btns button { border-radius: 8px; padding: 8px 14px; font-size: 12.5px; border: 1px solid var(--line); background: none; color: var(--ink-2); }
-  .modal .m-btns .primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; margin-left: auto; }
-  .modal .m-btns .danger { color: #b3402a; }
-  .modal .m-btns button:hover { filter: brightness(.97); }
+  .modal input[type=text]:focus { border-color: var(--accent); background: #fff; box-shadow: 0 0 0 3px var(--accent-ring); }
+  .modal .completion-row { display: flex; align-items: center; gap: 9px; cursor: pointer; user-select: none; }
+  .modal input[type=checkbox] { width: 17px; height: 17px; accent-color: var(--olive); }
+  .modal .m-btns { display: flex; gap: 8px; margin-top: 14px; }
+  .modal .m-btns button {
+    border-radius: 10px; padding: 8px 15px; font-size: 12.5px; font-weight: 600;
+    border: 1px solid var(--line-strong); background: var(--panel); color: var(--ink-2);
+    transition: all .15s var(--ease);
+  }
+  .modal .m-btns button:hover { background: var(--panel-2); color: var(--ink); }
+  .modal .m-btns .primary { background: var(--accent); border-color: var(--accent); color: #fff; margin-left: auto; }
+  .modal .m-btns .primary:hover { background: var(--accent-hover); color: #fff; }
+  .modal .m-btns .danger { color: var(--danger); border-color: rgba(196, 67, 54, 0.25); background: var(--danger-soft); }
+  .modal .m-btns .danger:hover { background: #fbe1de; color: #a73428; }
 
   .toast {
     position: fixed; left: 50%; bottom: 30px; transform: translateX(-50%) translateY(10px);
-    background: #2c2823; color: #f6f4ee; padding: 9px 18px; border-radius: 20px;
-    font-size: 12.5px; opacity: 0; transition: .25s; pointer-events: none; z-index: 200;
+    background: var(--ink); color: #f6f8f5; padding: 9px 18px; border-radius: 999px;
+    font-size: 12.5px; font-weight: 500; box-shadow: var(--shadow-md);
+    opacity: 0; transition: .24s var(--ease); pointer-events: none; z-index: 200;
   }
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
-  button:focus-visible, input:focus-visible, a:focus-visible {
-    outline: 2px solid var(--accent); outline-offset: 3px;
+  button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible {
+    outline: 2px solid var(--accent); outline-offset: 2px;
   }
   .tx, .mit, .wk-bar, .wk-now-head, .wk-next .nh {
     border: none; background: none; color: inherit; text-align: left; font: inherit;
@@ -368,51 +656,145 @@
   .goal-mini { width: 100%; }
   .gm-n { display: block; }
   .wk-now-head, .wk-next .nh, .wk-bar, .box h2 { flex-wrap: wrap; }
-  .wk-detail, .wk-now-body { grid-template-columns: 250px minmax(0, 1fr); }
+  .wk-detail, .wk-now-body { grid-template-columns: 236px minmax(0, 1fr); }
   .dp, .goals-pane, .rail, .weeks, .box { min-width: 0; }
   .gedit-input { flex: 1; min-width: 0; }
   .gline:focus-within .del, .chip-goal:focus-within .del,
   .titem:focus-within .del, .titem:focus-within .promote { opacity: 1; }
   .cnt.link { border: 0; }
-  .modal { width: min(340px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; }
+  .modal { width: min(356px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; }
   .toast { max-width: calc(100vw - 24px); overflow-wrap: anywhere; }
   .save-error {
-    position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 210;
-    padding: 12px 16px; background: #fff0ec; color: #922e20; border: 1px solid #ce8778;
-    border-radius: 8px; display: flex; align-items: center; gap: 12px;
+    position: fixed; left: 14px; right: 14px; bottom: 14px; z-index: 210;
+    padding: 12px 16px; background: var(--danger-soft); color: #962b20;
+    border: 1px solid rgba(196, 67, 54, 0.32); border-radius: 12px;
+    box-shadow: var(--shadow-md); display: flex; align-items: center; gap: 12px;
   }
-  .save-error span { flex: 1; overflow-wrap: anywhere; }
-  .save-error button { border: 1px solid currentColor; background: none; color: inherit; padding: 5px 10px; }
+  .save-error span { flex: 1; overflow-wrap: anywhere; font-size: 13px; }
+  .save-error button {
+    border: 1px solid currentColor; background: #fff; color: inherit;
+    padding: 5px 12px; border-radius: 8px; font-weight: 600; font-size: 12px;
+  }
   #calendarToggle { display: none; }
+
   @media (max-width: 1180px) {
+    .layout { grid-template-columns: 176px minmax(0, 1fr) 292px; gap: 14px; padding: 14px 16px; }
     .wk-detail, .wk-now-body { grid-template-columns: minmax(0, 1fr); }
     .goals-pane { border-right: none; border-bottom: 1px solid var(--line); }
-    .wk-now-head { padding: 12px 16px; }
-    .wk-now-head .wn { font-size: 18px; }
+    .wk-now-head { padding: 14px 16px 12px; }
+    .wk-now-head .wn { font-size: 19px; }
   }
   @media (max-width: 900px) {
     html { scroll-padding-top: calc(var(--nav-height, 88px) + 8px); }
     body { height: auto; min-height: 100dvh; overflow: auto; }
-    .topbar { position: sticky; top: 0; z-index: 30; height: auto; min-height: 88px; padding: 10px 12px; gap: 8px 12px; flex-wrap: wrap; }
-    .topbar .pos { order: 3; width: 100%; font-size: 11px; }
+    .topbar {
+      position: sticky; top: 0; z-index: 30; height: auto; min-height: 86px;
+      padding: 10px 14px; gap: 8px 10px; flex-wrap: wrap;
+    }
+    .topbar .pos { order: 3; width: 100%; font-size: 11.5px; }
     .half-switch { margin-left: auto; }
     .half-switch button { width: 28px; height: 28px; }
-    .ghost-btn { margin-left: 0; padding: 5px 8px; }
-    #calendarToggle { display: inline-block; }
+    .ghost-btn { margin-left: 0; padding: 6px 11px; }
+    #calendarToggle { display: inline-flex; align-items: center; justify-content: center; }
     .layout { display: flex; flex-direction: column; height: auto; padding: 12px; padding-bottom: var(--week-entry-tail, 12px); gap: 12px; }
-    .minimap { display: none; position: fixed; z-index: 29; right: 12px; top: var(--nav-height, 88px);
-      width: min(340px, calc(100% - 24px)); max-height: min(64dvh, calc(100dvh - var(--nav-height, 88px) - 12px));
-      overscroll-behavior: contain; box-shadow: 0 6px 20px #40351a26; }
+    .minimap {
+      display: none; position: fixed; z-index: 29; right: 12px; top: calc(var(--nav-height, 88px) + 6px);
+      width: min(340px, calc(100% - 24px)); max-height: min(64dvh, calc(100dvh - var(--nav-height, 88px) - 18px));
+      overscroll-behavior: contain; box-shadow: var(--shadow-lg);
+    }
     .calendar-open .minimap { display: block; }
-    .weeks { height: 68dvh; min-height: 360px; padding: 0 2px 20px 0; }
+    .weeks {
+      order: 0;
+      display: flex; flex-direction: row; align-items: flex-start;
+      height: auto; min-height: 0; padding: 0; gap: 0;
+      overflow-x: auto; overflow-y: visible;
+      scroll-snap-type: x mandatory; overscroll-behavior-x: contain;
+      scrollbar-width: none;
+      background: var(--panel); border: 1px solid var(--line);
+      border-radius: 16px; box-shadow: var(--shadow-sm);
+    }
+    .weeks::-webkit-scrollbar { display: none; }
+    .weeks > section {
+      flex: 0 0 100%; width: 100%; min-width: 0;
+      scroll-snap-align: start; scroll-snap-stop: always;
+      border: 0; border-radius: 0; box-shadow: none;
+    }
+    .weeks > section:not(.active-week) {
+      max-height: var(--week-h, 540px); overflow: hidden;
+    }
+    .wk-past.sel, .wk-next.sel { border-color: transparent; box-shadow: none; }
+    .wk-past { background: var(--panel); }
+    .wk-past.collapsed .wk-detail { display: grid; }
+    .wk-past .wk-bar .chev { display: none; }
+    .wk-head-row {
+      display: flex; align-items: flex-start; gap: 8px; padding: 13px 14px 11px;
+    }
+    .wk-past .wk-bar, .wk-now .wk-now-head, .wk-next .nh {
+      flex: 1; min-width: 0; padding: 0; margin: 0;
+    }
+    .wk-past .wk-bar:hover, .wk-now .wk-now-head:hover { background: transparent; }
+    .wk-next { padding: 0; }
+    .wk-next .ngoals {
+      padding: 12px 14px 16px; border-top: 1px solid var(--line); min-height: 92px; align-content: flex-start;
+    }
+    .wk-pager {
+      display: inline-flex; align-items: center; gap: 2px; flex: none;
+      background: var(--panel-2); border: 1px solid var(--line);
+      border-radius: 999px; padding: 2px;
+    }
+    .wk-step {
+      border: 0; background: transparent; color: var(--ink-2);
+      width: 28px; height: 28px; border-radius: 999px; font-size: 15px; line-height: 1;
+      display: inline-flex; align-items: center; justify-content: center;
+      transition: background .15s var(--ease), color .15s var(--ease);
+    }
+    .wk-step:active:not(:disabled) { background: var(--panel); color: var(--accent); box-shadow: var(--shadow-xs); }
+    .wk-step:disabled { opacity: 0.32; cursor: default; }
+    .future-badge {
+      display: inline-flex; background: var(--slate-soft); color: var(--slate);
+      font-size: 10.5px; font-weight: 600; border-radius: 999px; padding: 2.5px 9px;
+    }
+    .gline.reorderable { touch-action: manipulation; }
     .rail { display: contents; overflow: visible; }
-    .overview, .today-box { order: -1; }
+    .rail .overview { order: -2; }
+    .rail .todo-hub {
+      display: block; order: -1; padding: 0; overflow: hidden;
+    }
+    .todo-hub-head { display: flex; padding: 9px 14px; }
+    .todo-pages {
+      display: flex; align-items: flex-start;
+      overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain;
+      scrollbar-width: none;
+    }
+    .todo-pages::-webkit-scrollbar { display: none; }
+    .box.todo-page {
+      order: 0 !important;
+      flex: 0 0 100%; width: 100%; min-width: 0; min-height: 112px;
+      scroll-snap-align: start; scroll-snap-stop: always;
+      border: 0; border-radius: 0; box-shadow: none; background: transparent;
+      padding: 10px 14px 14px;
+    }
+    .todo-page[aria-hidden="true"] {
+      max-height: var(--todo-h, 140px); overflow: hidden;
+    }
+    .todo-page h2 { margin-bottom: 8px; font-size: 12.5px; color: var(--ink-2); }
+    .todo-page h2 .sec-ico { display: none; }
+    .rail .half-goals-box { order: 1; }
+    .rail .rail-foot { order: 2; }
+    .box { padding: 13px 14px; border-radius: 16px; }
+    .box.overview, .box.todo-hub { padding: 0; }
+    .box h2 { margin-bottom: 9px; }
+    .todo-add, .box h2 .mini-add { width: 34px; height: 34px; border-radius: 9px; font-size: 20px; }
     .days-pane { grid-template-columns: minmax(0, 1fr); }
-    .dp { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 10px; min-height: 42px; border-right: 0; border-bottom: 1px solid var(--line); padding: 9px 12px; }
-    .dp .dh { margin: 0; align-items: center; }
+    .dp {
+      display: grid; grid-template-columns: 70px minmax(0, 1fr); align-items: start;
+      gap: 10px; min-height: 44px; border-right: 0; border-bottom: 1px solid var(--line); padding: 10px 14px;
+    }
+    .dp.today { box-shadow: inset 3px 0 0 var(--gold); }
+    .dp .dh { margin: 0; align-items: center; justify-content: flex-start; gap: 6px; padding-top: 1px; }
     .dp:last-child { border-bottom: 0; }
     .wk-now-head { gap: 8px; }
-    .wk-now-head .prog { flex-basis: 100%; }
+    .wk-now-head .prog { flex-basis: 100%; margin-left: 0; }
     .wk-next .nudge { display: none; }
     .chip-goal, .nadd-input { max-width: 100%; }
     .gline .del, .chip-goal .del, .titem .del, .titem .promote { opacity: 1; }
@@ -422,9 +804,10 @@
     .repeat-form input, .repeat-form select { font-size: 16px; }
   }
   @media (max-width: 600px) {
-    .topbar { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px 8px; padding: 6px 12px; min-height: 0; }
-    .logo { grid-area: 1 / 1; }
+    .topbar { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px 8px; padding: 8px 12px; min-height: 0; }
+    .logo { grid-area: 1 / 1; font-size: 14.5px; }
     .half-switch { grid-area: 1 / 2 / 2 / 4; }
+    .half-switch .hl { min-width: 82px; font-size: 12px; }
     .topbar .pos { grid-area: 2 / 1; }
     .pos span { display: none; }
     #backNow { grid-area: 2 / 2; }
@@ -436,7 +819,13 @@
 <body>
 
 <header class="topbar">
-  <div class="logo">拾光<span>·</span>计划</div>
+  <div class="logo">
+    <svg class="logo-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M12 4v2.2M5.8 6.8l1.6 1.6M18.2 6.8l-1.6 1.6"/>
+      <path d="M7 15a5 5 0 0 1 10 0"/>
+      <path d="M3.5 15h17M6 18.5h12"/>
+    </svg><span class="logo-word">拾光<span>·</span>计划</span>
+  </div>
   <div class="half-switch">
     <button id="halfPrev" title="上一个半年" aria-label="上一个半年">‹</button>
     <span class="hl" id="halfLabel"></span>
@@ -453,7 +842,9 @@
   <aside class="rail">
     <section class="box overview" aria-labelledby="overviewTitle">
       <div class="overview-head">
-        <h2 id="overviewTitle">目标一览</h2>
+        <h2 id="overviewTitle">
+          <span class="sec-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg></span>目标一览
+        </h2>
         <div class="period-tabs" role="tablist" aria-label="目标周期">
           <button role="tab" id="tabToday" aria-selected="true" aria-controls="overviewToday">今日</button>
           <button role="tab" id="tabWeek" aria-selected="false" tabindex="-1" aria-controls="overviewWeek">本周</button>
@@ -466,51 +857,66 @@
         <div class="goal-page" id="overviewHalf" role="tabpanel" aria-labelledby="tabHalf" aria-hidden="true"></div>
       </div>
     </section>
-    <section class="box today-box">
-      <h2 class="day-heading">今日待办 <span class="cnt" id="tdCnt"></span><time id="tdDate"></time>
-        <button class="todo-add" aria-label="新增今日待办" title="新增今日待办" aria-controls="todoTodayAdd" aria-expanded="false">＋</button></h2>
-      <input hidden class="bare-input" id="todoTodayAdd" aria-label="添加今日待办" placeholder="今日待办内容" enterkeyhint="done">
-      <div id="todoToday"></div>
-      <details class="repeat-settings">
-        <summary>周期事件 <span id="ruleCount"></span></summary>
-        <ul class="repeat-list"></ul>
-        <form class="repeat-form">
-          <label>事件名称<input type="text" id="ruleText" required maxlength="100000"></label>
-          <label>重复<select id="ruleFrequency"><option value="daily">每天</option><option value="interval">每 N 天</option><option value="weekdays">工作日</option>
-            <option value="weekly">每周</option><option value="monthly">每月</option></select></label>
-          <label>开始日期<input type="date" id="ruleStart" required min="1000-01-01" max="9999-12-31"></label>
-          <fieldset class="interval-settings" id="intervalSettings" aria-label="自定重复周期" hidden disabled>
-            <label>间隔天数<input type="number" id="ruleInterval" min="1" max="9007199254740991" step="1" value="2" inputmode="numeric" required></label>
-            <div id="rulePhases"></div>
-            <template id="phaseTemplate">
-              <div class="phase-row">
-                <label>阶段开始日期<input class="phase-start" type="date" min="1000-01-01" max="9999-12-31" required></label>
-                <label>间隔天数<input class="phase-days" type="number" inputmode="numeric" min="1" max="9007199254740991" step="1" required></label>
-                <button type="button" class="phase-remove" aria-label="移除阶段" title="移除阶段">×</button>
-              </div>
-            </template>
-            <button type="button" id="addPhase">＋ 添加下一阶段</button>
-          </fieldset>
-          <div class="rule-actions"><button type="button" id="ruleCancel" hidden>取消</button><button type="submit" id="ruleSave">添加周期事件</button></div>
-        </form>
-      </details>
+    <section class="box todo-hub" id="todoHub" aria-labelledby="todoHubTitle">
+      <div class="overview-head todo-hub-head">
+        <h2 id="todoHubTitle">
+          <span class="sec-ico today" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3 8-8"/><path d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/></svg></span>待办清单
+        </h2>
+        <div class="period-tabs todo-tabs" role="tablist" aria-label="待办周期">
+          <button type="button" role="tab" id="tabTodoToday" aria-selected="true" aria-controls="todayTodoSection">今日</button>
+          <button type="button" role="tab" id="tabTodoWeek" aria-selected="false" tabindex="-1" aria-controls="weekTodoSection">本周</button>
+          <button type="button" role="tab" id="tabTodoLong" aria-selected="false" tabindex="-1" aria-controls="longTodoSection">长期</button>
+        </div>
+      </div>
+      <div class="todo-pages" id="todoPages">
+        <section class="box today-box todo-page" id="todayTodoSection" role="tabpanel" aria-labelledby="tabTodoToday">
+          <h2 class="day-heading">
+            <span class="sec-ico today" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2.5 12h2M19.5 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></span>今日待办 <span class="cnt" id="tdCnt"></span><time id="tdDate"></time>
+            <button class="todo-add" aria-label="新增今日待办" title="新增今日待办" aria-controls="todoTodayAdd" aria-expanded="false">＋</button></h2>
+          <input hidden class="bare-input" id="todoTodayAdd" aria-label="添加今日待办" placeholder="今日待办内容" enterkeyhint="done">
+          <div id="todoToday"></div>
+          <details class="repeat-settings">
+            <summary>周期事件 <span id="ruleCount"></span></summary>
+            <ul class="repeat-list"></ul>
+            <form class="repeat-form">
+              <label>事件名称<input type="text" id="ruleText" required maxlength="100000"></label>
+              <label>重复<select id="ruleFrequency"><option value="daily">每天</option><option value="interval">每 N 天</option><option value="weekdays">工作日</option>
+                <option value="weekly">每周</option><option value="monthly">每月</option></select></label>
+              <label>开始日期<input type="date" id="ruleStart" required min="1000-01-01" max="9999-12-31"></label>
+              <fieldset class="interval-settings" id="intervalSettings" aria-label="自定重复周期" hidden disabled>
+                <label>间隔天数<input type="number" id="ruleInterval" min="1" max="9007199254740991" step="1" value="2" inputmode="numeric" required></label>
+                <div id="rulePhases"></div>
+                <template id="phaseTemplate">
+                  <div class="phase-row">
+                    <label>阶段开始日期<input class="phase-start" type="date" min="1000-01-01" max="9999-12-31" required></label>
+                    <label>间隔天数<input class="phase-days" type="number" inputmode="numeric" min="1" max="9007199254740991" step="1" required></label>
+                    <button type="button" class="phase-remove" aria-label="移除阶段" title="移除阶段">×</button>
+                  </div>
+                </template>
+                <button type="button" id="addPhase">＋ 添加下一阶段</button>
+              </fieldset>
+              <div class="rule-actions"><button type="button" id="ruleCancel" hidden>取消</button><button type="submit" id="ruleSave">添加周期事件</button></div>
+            </form>
+          </details>
+        </section>
+        <section class="box todo-page" id="weekTodoSection" tabindex="-1" role="tabpanel" aria-labelledby="twTitle">
+          <h2><span class="sec-ico week" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg></span><span id="twTitle">本周待办</span> <button class="cnt" id="twRange" hidden></button> <span class="cnt" id="twCnt"></span>
+            <button class="todo-add" aria-label="新增周待办" title="新增周待办" aria-controls="todoWeekAdd" aria-expanded="false">＋</button></h2>
+          <input hidden class="bare-input" id="todoWeekAdd" aria-label="添加所选周待办" placeholder="本周待办内容" enterkeyhint="done">
+          <div id="todoWeek"></div>
+        </section>
+        <section class="box todo-page" id="longTodoSection" role="tabpanel" aria-labelledby="tabTodoLong">
+          <h2><span class="sec-ico long" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V11"/><path d="M12 11C12 6.8 15.2 4 19.5 4c0 4.3-2.8 7-7.5 7Z"/><path d="M12 14C12 10.4 9.2 8 5.5 8c0 3.6 2.4 6 6.5 6Z"/></svg></span>长期清单 <span class="cnt" id="tlCnt"></span>
+            <button class="todo-add" aria-label="新增长期事项" title="新增长期事项" aria-controls="todoLongAdd" aria-expanded="false">＋</button></h2>
+          <input hidden class="bare-input" id="todoLongAdd" aria-label="添加长期清单事项" placeholder="长期事项内容" enterkeyhint="done">
+          <div id="todoLong"></div>
+        </section>
+      </div>
     </section>
-    <section class="box">
-      <h2>🎯 <span id="goalHalfLabel"></span><button class="mini-add" id="goalAdd" title="添加目标" aria-label="添加半年目标">＋</button></h2>
+    <section class="box half-goals-box">
+      <h2><span class="sec-ico half" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20V5"/><path d="M5 6h11l-2.5 4L16 14H5"/></svg></span><span id="goalHalfLabel"></span><button class="mini-add" id="goalAdd" title="添加目标" aria-label="添加半年目标">＋</button></h2>
       <div id="halfTime"></div>
       <div id="goalList"></div>
-    </section>
-    <section class="box" id="weekTodoSection" tabindex="-1" aria-labelledby="twTitle">
-      <h2>⏱ <span id="twTitle">本周待办</span> <button class="cnt" id="twRange" hidden></button> <span class="cnt" id="twCnt"></span>
-        <button class="todo-add" aria-label="新增周待办" title="新增周待办" aria-controls="todoWeekAdd" aria-expanded="false">＋</button></h2>
-      <input hidden class="bare-input" id="todoWeekAdd" aria-label="添加所选周待办" placeholder="本周待办内容" enterkeyhint="done">
-      <div id="todoWeek"></div>
-    </section>
-    <section class="box">
-      <h2>🌱 长期清单 <span class="cnt" id="tlCnt"></span>
-        <button class="todo-add" aria-label="新增长期事项" title="新增长期事项" aria-controls="todoLongAdd" aria-expanded="false">＋</button></h2>
-      <input hidden class="bare-input" id="todoLongAdd" aria-label="添加长期清单事项" placeholder="长期事项内容" enterkeyhint="done">
-      <div id="todoLong"></div>
     </section>
     <div class="rail-foot">
       <a href="#" id="exportBtn">导出数据</a> · <a href="#" id="importBtn">导入</a>
@@ -622,7 +1028,7 @@ function renderTopbar() {
   $('#posInfo').innerHTML =
     `${now.getMonth()+1}月${now.getDate()}日 <b>周${DOW[(now.getDay()+6)%7]}</b>` +
     `<span class="chip">${now.getMonth()+1}月 · W${wno}</span>` +
-    (idx >= 0 ? `<span style="color:var(--ink-3)">本半年第 ${idx+1}/${weeks.length} 周</span>` : '');
+    (idx >= 0 ? `<span class="pos-sub">本半年第 ${idx+1}/${weeks.length} 周</span>` : '');
 }
 
 /* ================= 左：周导航 ================= */
@@ -713,6 +1119,8 @@ function daysPaneHTML(w, { todayK }) {
   }).join('') + `</div>`;
 }
 
+const isMobile = () => matchMedia('(max-width: 900px)').matches;
+
 function renderWeeks() {
   const cont = $('#weeks');
   const st = cont.scrollTop;
@@ -721,21 +1129,32 @@ function renderWeeks() {
   const now = new Date();
   const curKey = weekKeyOf(now);
   const todayK = dkey(now);
+  const activeKey = weeks.some(w => w.key === state.selWeek) ? state.selWeek : (weeks.some(w => w.key === curKey) ? curKey : weeks[0]?.key);
+  const weekNavHTML = (i, total) =>
+    `<div class="wk-pager" role="group" aria-label="切换周">` +
+      `<button type="button" class="wk-step" data-dir="-1" aria-label="上一周" title="上一周"${i === 0 ? ' disabled' : ''}>‹</button>` +
+      `<button type="button" class="wk-step" data-dir="1" aria-label="下一周" title="下一周"${i === total - 1 ? ' disabled' : ''}>›</button>` +
+    `</div>`;
   let html = '';
 
-  for (const w of weeks) {
+  for (let i = 0; i < weeks.length; i++) {
+    const w = weeks[i];
+    const isSel = w.key === activeKey;
     if (w.key < curKey) {
-      // 过去的周：折叠摘要
+      // 过去的周：桌面折叠摘要，移动端整卡展开滑动查看
       const gs = goalStats(w.key), ms = mitStats(w);
       const open = state.expanded.has(w.key);
-      html += `<section class="wk-past${w.key === state.selWeek ? ' sel' : ''}" data-key="${w.key}" id="wk-${w.key}">
-        <button class="wk-bar" aria-expanded="${open}" aria-controls="detail-${w.key}" ${focusAttr(`week:${w.key}`)}>
-          <span class="wn mono">W${w.wno}</span><span>${esc(w.range)}</span>
-          <span class="${gs.total ? 'ok' : 'dim'}">${gs.total ? `✓ 目标 ${gs.done}/${gs.total}` : '无目标'}</span>
-          <span class="dim">· MIT ${ms}/7</span>
-          <span class="chev">${open ? '收起 ▴' : '展开 ▾'}</span>
-        </button>
-        <div class="wk-detail" id="detail-${w.key}"${open ? '' : ' hidden'}>
+      html += `<section class="wk-past${isSel ? ' sel active-week' : ''}${open ? '' : ' collapsed'}" data-key="${w.key}" id="wk-${w.key}">
+        <div class="wk-head-row">
+          <button class="wk-bar" aria-expanded="${open}" aria-controls="detail-${w.key}" ${focusAttr(`week:${w.key}`)}>
+            <span class="wn mono">W${w.wno}</span><span>${esc(w.range)}</span>
+            <span class="${gs.total ? 'ok' : 'dim'}">${gs.total ? `✓ 目标 ${gs.done}/${gs.total}` : '无目标'}</span>
+            <span class="dim">· MIT ${ms}/7</span>
+            <span class="chev">${open ? '收起 ▴' : '展开 ▾'}</span>
+          </button>
+          ${weekNavHTML(i, weeks.length)}
+        </div>
+        <div class="wk-detail" id="detail-${w.key}">
           <div class="goals-pane">
             <h4>本周目标</h4>
             ${weekGoals(w.key).map(g => glineHTML(g, w.key)).join('') || '<div class="empty-hint">没有记录目标</div>'}
@@ -751,13 +1170,16 @@ function renderWeeks() {
       for (let d = new Date(); ; d = addDays(d, -1)) {
         if ((data.days[dkey(d)] || {}).mit) streak++; else { if (dkey(d) === todayK) continue; break; }
       }
-      html += `<section class="wk-now${w.key === state.selWeek ? ' sel' : ''}" data-key="${w.key}" id="wk-${w.key}">
-        <button class="wk-now-head" ${focusAttr(`week:${w.key}`)} aria-label="选择第 ${w.wno} 周">
-          <span class="wn">第 ${w.wno} 周</span>
-          <span class="wr">${esc(w.range)}</span>
-          <span class="badge">本周</span>
-          <span class="prog">周目标 <b>${gs.done}/${gs.total}</b> · MIT 连续 <b>${streak}</b> 天</span>
-        </button>
+      html += `<section class="wk-now${isSel ? ' sel active-week' : ''}" data-key="${w.key}" id="wk-${w.key}">
+        <div class="wk-head-row">
+          <button class="wk-now-head" ${focusAttr(`week:${w.key}`)} aria-label="选择第 ${w.wno} 周">
+            <span class="wn">第 ${w.wno} 周</span>
+            <span class="wr">${esc(w.range)}</span>
+            <span class="badge">本周</span>
+            <span class="prog">周目标 <b>${gs.done}/${gs.total}</b> · MIT 连续 <b>${streak}</b> 天</span>
+          </button>
+          ${weekNavHTML(i, weeks.length)}
+        </div>
         <div class="wk-now-body">
           <div class="goals-pane">
             <h4>本周目标</h4>
@@ -771,9 +1193,15 @@ function renderWeeks() {
     } else {
       // 未来周：只看目标
       const goals = weekGoals(w.key);
-      html += `<section class="wk-next${w.key === state.selWeek ? ' sel' : ''}" data-key="${w.key}" id="wk-${w.key}">
-        <button class="nh" ${focusAttr(`week:${w.key}`)} aria-label="选择第 ${w.wno} 周"><span class="wn mono">W${w.wno}</span><span class="wr">${esc(w.range)}</span>
-        <span class="nudge">MIT 到那周再记</span></button>
+      html += `<section class="wk-next${isSel ? ' sel active-week' : ''}" data-key="${w.key}" id="wk-${w.key}">
+        <div class="wk-head-row">
+          <button class="nh" ${focusAttr(`week:${w.key}`)} aria-label="选择第 ${w.wno} 周">
+            <span class="wn mono">W${w.wno}</span><span class="wr">${esc(w.range)}</span>
+            <span class="future-badge">后续周</span>
+            <span class="nudge">MIT 到那周再记</span>
+          </button>
+          ${weekNavHTML(i, weeks.length)}
+        </div>
         <div class="ngoals">
           ${goals.map(g => `<span class="chip-goal" data-id="${esc(g.id)}" data-week="${w.key}">
             <button class="tx" aria-label="编辑目标：${esc(g.text)}" ${focusAttr(`goal:${w.key}:${g.id}:edit`)}>${esc(g.text)}</button><button class="del" title="删除" aria-label="删除目标：${esc(g.text)}" ${focusAttr(`goal:${w.key}:${g.id}:delete`)}>×</button></span>`).join('')}
@@ -783,7 +1211,8 @@ function renderWeeks() {
     }
   }
   cont.innerHTML = html;
-  cont.scrollTop = st;
+  if (isMobile()) scrollWeekCarouselTo(activeKey, false);
+  else cont.scrollTop = st;
 }
 
 /* ================= 右栏 ================= */
@@ -848,6 +1277,7 @@ function renderTodos() {
 
   $('#tlCnt').textContent = data.todosLong.filter(t => !t.done).length || '';
   $('#todoLong').innerHTML = todoRows(data.todosLong, '', true) || '<div class="empty-hint">没有期限的想法库，先放在这里。</div>';
+  if (typeof todoHub !== 'undefined') todoHub.syncHeight();
 }
 
 /* ================= 保存 / 渲染协调 ================= */
@@ -983,10 +1413,11 @@ window.plannerFlushPendingEdits = flushPlannerEdits;
 function inlineEdit(button, current, onSave, allowEmpty = false) {
   const input = document.createElement('input');
   input.type = 'text'; input.value = current;
-  input.className = button.classList.contains('mit') ? 'mit-input' : 'gedit-input';
+  input.className = button.classList.contains('mit') ? 'mit-input' : button.classList.contains('period-mit-btn') ? 'period-mit-input' : 'gedit-input';
   input.dataset.focus = button.dataset.focus;
   input.setAttribute('aria-label', button.getAttribute('aria-label') || '编辑');
   button.replaceWith(input); input.focus(); input.select();
+  if (weeksEl.contains(input)) syncWeekHeight();
   let saving = null, timer;
   const save = serialSaver(current, (value, previous) => onSave(value, () => commit(), previous));
   function schedule() {
@@ -1037,8 +1468,93 @@ function inlineEdit(button, current, onSave, allowEmpty = false) {
 const weeksEl = $('#weeks');
 let goalDrag = null;
 let suppressedGoalClick = null;
+let weekScrollTimer = null;
 const HOLD_TO_DRAG_MS = 180;
+const GOAL_TOUCH_HOLD_MS = 350;
 const DRAG_SLOP = 5;
+const GOAL_TOUCH_SLOP = 8;
+
+function syncWeekHeight() {
+  if (!isMobile()) { weeksEl.style.removeProperty('--week-h'); return; }
+  const current = weeksEl.querySelector('.active-week') || document.getElementById('wk-' + state.selWeek) || weeksEl.firstElementChild;
+  if (!current) return;
+  const h = Math.ceil(current.getBoundingClientRect().height);
+  if (h > 0) weeksEl.style.setProperty('--week-h', h + 'px');
+}
+
+function scrollWeekCarouselTo(key, smooth = false) {
+  if (!isMobile()) return;
+  const slides = [...weeksEl.children];
+  const index = slides.findIndex(el => el.dataset.key === key);
+  if (index < 0) return;
+  slides.forEach((el, i) => {
+    el.classList.toggle('active-week', i === index);
+    el.classList.toggle('sel', i === index);
+  });
+  syncWeekHeight();
+  const targetLeft = index * weeksEl.clientWidth;
+  if (Math.abs(weeksEl.scrollLeft - targetLeft) > 1) {
+    weeksEl.scrollTo({
+      left: targetLeft,
+      behavior: smooth && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto',
+    });
+  }
+}
+
+function commitSwipedWeek() {
+  if (!isMobile() || !weeksEl.clientWidth) return;
+  const slides = [...weeksEl.children];
+  if (!slides.length) return;
+  const index = Math.max(0, Math.min(slides.length - 1, Math.round(weeksEl.scrollLeft / weeksEl.clientWidth)));
+  const slide = slides[index];
+  const key = slide?.dataset.key;
+  if (!key) return;
+  const changed = key !== state.selWeek;
+  slides.forEach((el, i) => {
+    el.classList.toggle('active-week', i === index);
+    el.classList.toggle('sel', i === index);
+  });
+  if (changed) {
+    if (document.activeElement && weeksEl.contains(document.activeElement) && !slide.contains(document.activeElement)) {
+      document.activeElement.blur();
+    }
+    state.selWeek = key;
+    state.followNow = key === weekKeyOf(new Date());
+    renderMinimap();
+    renderTodos();
+  }
+  syncWeekHeight();
+}
+
+weeksEl.addEventListener('scroll', () => {
+  if (!isMobile()) return;
+  clearTimeout(weekScrollTimer);
+  weekScrollTimer = setTimeout(commitSwipedWeek, 120);
+}, { passive: true });
+weeksEl.addEventListener('scrollend', () => {
+  if (!isMobile()) return;
+  clearTimeout(weekScrollTimer);
+  commitSwipedWeek();
+});
+
+let lastWeeksWidth = weeksEl.clientWidth;
+new ResizeObserver(() => {
+  if (!isMobile()) { lastWeeksWidth = 0; weeksEl.style.removeProperty('--week-h'); return; }
+  if (weeksEl.clientWidth && weeksEl.clientWidth !== lastWeeksWidth) {
+    lastWeeksWidth = weeksEl.clientWidth;
+    scrollWeekCarouselTo(state.selWeek, false);
+  } else {
+    syncWeekHeight();
+  }
+}).observe(weeksEl);
+matchMedia('(max-width: 900px)').addEventListener('change', () => {
+  if (isMobile()) {
+    lastWeeksWidth = weeksEl.clientWidth;
+    scrollWeekCarouselTo(state.selWeek, false);
+  } else {
+    weeksEl.style.removeProperty('--week-h');
+  }
+});
 
 async function saveGoalPosition(key, id, toIndex, expectedIds) {
   return changeData(snapshot => {
@@ -1051,41 +1567,53 @@ function placeDraggedGoal(drag, clientY) {
   const before = rows.find(row => clientY < row.getBoundingClientRect().top + row.offsetHeight / 2);
   drag.pane.insertBefore(drag.row, before || drag.pane.querySelector('.gadd-input'));
 
-  const bounds = weeksEl.getBoundingClientRect();
-  if (clientY < bounds.top + 28) weeksEl.scrollTop -= 8;
-  else if (clientY > bounds.bottom - 28) weeksEl.scrollTop += 8;
+  if (isMobile()) {
+    const top = topbar.getBoundingClientRect().bottom;
+    const bottom = (window.visualViewport?.offsetTop || 0) + (window.visualViewport?.height || innerHeight);
+    if (clientY < top + 40) document.scrollingElement.scrollTop -= 8;
+    else if (clientY > bottom - 40) document.scrollingElement.scrollTop += 8;
+  } else {
+    const bounds = weeksEl.getBoundingClientRect();
+    if (clientY < bounds.top + 28) weeksEl.scrollTop -= 8;
+    else if (clientY > bounds.bottom - 28) weeksEl.scrollTop += 8;
+  }
 }
 
 function activateGoalDrag(drag) {
   if (goalDrag !== drag) return;
-  try { drag.row.setPointerCapture(drag.pointerId); }
-  catch { clearTimeout(drag.timer); goalDrag = null; return; }
+  if (!drag.touch) {
+    try { drag.row.setPointerCapture(drag.pointerId); }
+    catch { clearTimeout(drag.timer); goalDrag = null; return; }
+  }
   drag.active = true;
   drag.row.classList.add('dragging');
   drag.pane.classList.add('reordering');
   placeDraggedGoal(drag, drag.lastY);
 }
 
-weeksEl.addEventListener('pointerdown', e => {
-  const row = e.target.closest('.gline.reorderable');
-  if (!row || goalDrag || activeEditor || e.target.closest('.chk, .del, input') ||
-      (e.pointerType === 'mouse' && e.button !== 0)) return;
+function beginGoalDrag(target, id, x, y, touch) {
+  const row = target.closest('.gline.reorderable');
+  if (!row || goalDrag || activeEditor || target.closest('.chk, .del, input')) return;
   const pane = row.closest('.goals-pane');
   const expectedIds = weekGoals(row.dataset.week).map(item => item.id);
   if (expectedIds.length < 2) return;
   const drag = {
-    pointerId: e.pointerId, row, pane,
+    pointerId: id, touch, row, pane,
     key: row.dataset.week, id: row.dataset.id, expectedIds,
-    startX: e.clientX, startY: e.clientY, lastY: e.clientY,
+    startX: x, startY: y, lastY: y,
     moved: false, active: false, timer: null,
   };
-  drag.timer = setTimeout(() => activateGoalDrag(drag), HOLD_TO_DRAG_MS);
+  drag.timer = setTimeout(() => activateGoalDrag(drag), touch ? GOAL_TOUCH_HOLD_MS : HOLD_TO_DRAG_MS);
   goalDrag = drag;
+}
+
+weeksEl.addEventListener('pointerdown', e => {
+  if (e.pointerType !== 'touch' && e.button === 0) beginGoalDrag(e.target, e.pointerId, e.clientX, e.clientY, false);
 });
 
 document.addEventListener('pointermove', e => {
   const drag = goalDrag;
-  if (!drag || e.pointerId !== drag.pointerId) return;
+  if (!drag || drag.touch || e.pointerId !== drag.pointerId) return;
   drag.lastY = e.clientY;
   drag.moved ||= Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) >= DRAG_SLOP;
   if (!drag.active && drag.moved) activateGoalDrag(drag);
@@ -1094,16 +1622,16 @@ document.addEventListener('pointermove', e => {
   placeDraggedGoal(drag, e.clientY);
 });
 
-async function finishGoalDrag(e, cancelled = false) {
+async function finishGoalDrag(inputId, cancelled = false) {
   const drag = goalDrag;
-  if (!drag || e.pointerId !== drag.pointerId) return;
+  if (!drag || inputId !== drag.pointerId) return;
   goalDrag = null;
   clearTimeout(drag.timer);
-  if (drag.row.hasPointerCapture(e.pointerId)) drag.row.releasePointerCapture(e.pointerId);
+  if (!drag.touch && drag.row.hasPointerCapture(inputId)) drag.row.releasePointerCapture(inputId);
   const nextIds = Array.from(drag.pane.querySelectorAll('.gline')).map(row => row.dataset.id);
   drag.row.classList.remove('dragging');
   drag.pane.classList.remove('reordering');
-  if (drag.active || drag.moved) {
+  if (drag.active || (!drag.touch && drag.moved)) {
     suppressedGoalClick = { id: drag.id, until: performance.now() + 500 };
   }
   if (!cancelled && drag.active && !same(nextIds, drag.expectedIds)) {
@@ -1112,9 +1640,35 @@ async function finishGoalDrag(e, cancelled = false) {
   }
   if (drag.active) renderAll();
 }
-document.addEventListener('pointerup', e => finishGoalDrag(e));
-document.addEventListener('pointercancel', e => finishGoalDrag(e, true));
-weeksEl.addEventListener('lostpointercapture', e => finishGoalDrag(e, true));
+document.addEventListener('pointerup', e => { if (goalDrag && !goalDrag.touch) finishGoalDrag(e.pointerId); });
+document.addEventListener('pointercancel', e => { if (goalDrag && !goalDrag.touch) finishGoalDrag(e.pointerId, true); });
+weeksEl.addEventListener('lostpointercapture', e => { if (goalDrag && !goalDrag.touch) finishGoalDrag(e.pointerId, true); });
+weeksEl.addEventListener('touchstart', e => {
+  if (e.touches.length !== 1) { if (goalDrag?.touch) finishGoalDrag(goalDrag.pointerId, true); return; }
+  const touch = e.changedTouches[0];
+  beginGoalDrag(e.target, touch.identifier, touch.clientX, touch.clientY, true);
+}, { passive: true });
+document.addEventListener('touchmove', e => {
+  const drag = goalDrag;
+  if (!drag?.touch) return;
+  const touch = [...e.changedTouches].find(t => t.identifier === drag.pointerId);
+  if (!touch) return;
+  if (!drag.active) {
+    if (Math.hypot(touch.clientX - drag.startX, touch.clientY - drag.startY) > GOAL_TOUCH_SLOP) finishGoalDrag(drag.pointerId, true);
+    return;
+  }
+  if (e.cancelable) e.preventDefault();
+  drag.lastY = touch.clientY;
+  placeDraggedGoal(drag, touch.clientY);
+}, { passive: false });
+document.addEventListener('touchend', e => {
+  if (!goalDrag?.touch) return;
+  const touch = [...e.changedTouches].find(t => t.identifier === goalDrag.pointerId);
+  if (!touch) return;
+  if (goalDrag.active && e.cancelable) e.preventDefault();
+  finishGoalDrag(touch.identifier);
+}, { passive: false });
+document.addEventListener('touchcancel', () => { if (goalDrag?.touch) finishGoalDrag(goalDrag.pointerId, true); });
 weeksEl.addEventListener('contextmenu', e => {
   if (goalDrag?.active && e.target.closest('.gline') === goalDrag.row) e.preventDefault();
 });
@@ -1124,7 +1678,15 @@ function selectWeek(key, scroll = false) {
   state.selWeek = key; state.followNow = key === weekKeyOf(new Date());
   if (key < weekKeyOf(new Date())) state.expanded.add(key);
   renderAll();
-  if (scroll) setTimeout(() => document.getElementById('wk-' + key)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
+  if (scroll) setTimeout(() => {
+    if (isMobile()) {
+      flushRender();
+      scrollWeekCarouselTo(key, false);
+      weeksEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else {
+      document.getElementById('wk-' + key)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, 0);
 }
 weeksEl.addEventListener('click', async e => {
   const suppressed = suppressedGoalClick;
@@ -1135,6 +1697,22 @@ weeksEl.addEventListener('click', async e => {
     return;
   }
   if (suppressed && performance.now() > suppressed.until) suppressedGoalClick = null;
+  const step = e.target.closest('.wk-step');
+  if (step) {
+    if (!await finishEditing()) return;
+    syncClock();
+    const slides = [...weeksEl.children];
+    const curIdx = slides.findIndex(el => el.dataset.key === state.selWeek);
+    const nextKey = slides[curIdx + Number(step.dataset.dir)]?.dataset.key;
+    if (nextKey) {
+      state.selWeek = nextKey;
+      state.followNow = nextKey === weekKeyOf(new Date());
+      scrollWeekCarouselTo(nextKey, true);
+      renderMinimap();
+      renderTodos();
+    }
+    return;
+  }
   const bar = e.target.closest('.wk-bar');
   const head = e.target.closest('.wk-now-head, .wk-next .nh');
   const holder = e.target.closest('.gline, .chip-goal');
@@ -1147,6 +1725,7 @@ weeksEl.addEventListener('click', async e => {
   if (!await finishEditing()) return;
   syncClock();
   if (bar) {
+    if (isMobile()) { selectWeek(key); return; }
     state.expanded.has(key) ? state.expanded.delete(key) : state.expanded.add(key);
     state.selWeek = key; state.followNow = false; renderAll(); return;
   }
@@ -1238,7 +1817,15 @@ async function backToNow() {
   syncClock();
   state.halfOffset = 0; state.selWeek = weekKeyOf(new Date()); state.followNow = true; state.calendarFocus = dkey(new Date());
   await synchronize(); renderAll();
-  setTimeout(() => document.getElementById('wk-' + state.selWeek)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
+  setTimeout(() => {
+    if (isMobile()) {
+      flushRender();
+      scrollWeekCarouselTo(state.selWeek, false);
+      weeksEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else {
+      document.getElementById('wk-' + state.selWeek)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, 0);
 }
 async function shiftHalf(delta) {
   if (!await finishEditing()) return;
@@ -1246,7 +1833,8 @@ async function shiftHalf(delta) {
   syncClock(); state.halfOffset += delta;
   const half = viewedHalf();
   state.selWeek = weekKeyOf(half.start); state.followNow = false; state.calendarFocus = dkey(half.start);
-  renderAll(); weeksEl.scrollTop = 0;
+  renderAll();
+  if (isMobile()) weeksEl.scrollLeft = 0; else weeksEl.scrollTop = 0;
 }
 $('#backNow').addEventListener('click', backToNow);
 $('#halfPrev').addEventListener('click', () => shiftHalf(-1));
@@ -1586,11 +2174,16 @@ async function startPlanner() {
   await synchronize();
   renderAll();
   setTimeout(() => {
+    if (isMobile()) {
+      flushRender();
+      scrollWeekCarouselTo(state.selWeek, false);
+      return;
+    }
     const weeks = $('#weeks'), selected = document.getElementById('wk-' + state.selWeek);
     if (selected) weeks.scrollTop += selected.getBoundingClientRect().top - weeks.getBoundingClientRect().top;
   }, 0);
 }
-const quickEntries = setupQuickEntries(), renderOverview = setupGoalOverview(), ruleEditor = setupRecurrenceEditor();
+const quickEntries = setupQuickEntries(), renderOverview = setupGoalOverview(), todoHub = setupTodoHub(), ruleEditor = setupRecurrenceEditor();
 const plannerReady = startPlanner();
 window.plannerOpenWeekTodos = async () => {
   await plannerReady;
@@ -1607,15 +2200,20 @@ window.plannerOpenWeekTodos = async () => {
   await new Promise(resolve => setTimeout(resolve, 0));
   flushRender();
   const section = $('#weekTodoSection');
-  if (matchMedia('(max-width: 900px)').matches) {
-    // Even an empty list at the end of the page must land directly below the pinned header.
+  if (isMobile()) {
+    todoHub.show(1, false);
+    const hub = $('#todoHub');
     const layout = $('.layout');
     layout.style.removeProperty('--week-entry-tail');
-    const below = layout.getBoundingClientRect().bottom - section.getBoundingClientRect().top;
+    const below = layout.getBoundingClientRect().bottom - hub.getBoundingClientRect().top;
     const missing = Math.max(0, innerHeight - topbar.offsetHeight - 8 - below);
     layout.style.setProperty('--week-entry-tail', (12 + Math.ceil(missing)) + 'px');
+    section.focus({ preventScroll: true });
+    hub.scrollIntoView({ block: 'start', behavior: 'auto' });
+  } else {
+    section.focus({ preventScroll: true });
+    section.scrollIntoView({ block: 'start', behavior: 'auto' });
   }
-  section.focus({ preventScroll: true }); section.scrollIntoView({ block: 'start', behavior: 'auto' });
   return true;
 };
 </script>

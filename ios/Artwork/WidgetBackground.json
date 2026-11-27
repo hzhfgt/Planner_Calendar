@@ -1,0 +1,6 @@
+{
+  "asset": "../PlannerWidget/Assets.xcassets/GoalBackdrop.imageset/GoalBackdrop.png",
+  "generator": "Built-in image_gen tool",
+  "prompt": "Use case: photorealistic-natural. Asset type: background bitmap for a quiet goal-planning iPhone home-screen widget. Create a refined landscape photograph of a still lake with layered green and blue mountains and a pale morning sky, with a small touch of natural warm sunlight. Square composition, usable when cropped to a wide horizontal card. Keep the center and upper left calm and low-detail so overlaid Chinese text remains legible; place most scenery detail near the lower and right edges. Clear natural photographic detail, soft low-contrast lighting, muted greens and cool grays, not a dark or dramatic scene. No people, no buildings, no text, no logos, no watermarks, no UI, no decorative orbs. The app will add a translucent frosted overlay; generate the full opaque photograph, not a mockup.",
+  "usage": "Bundled local widget background. SwiftUI applies a 78% white or black overlay; increased contrast uses 94%, and Reduce Transparency uses a solid background."
+}

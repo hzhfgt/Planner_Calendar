@@ -20,7 +20,7 @@
     --gold: #b98a1d;
     --gold-soft: #fbf3dd;
   }
-  * { margin: 0; padding: 0; box-sizing: border-box; }
+  * { margin: 0; padding: 0; box-sizing: border-box; touch-action: manipulation; }
   [hidden] { display: none !important; }
   body {
     font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", sans-serif;
@@ -195,6 +195,7 @@
 
   /* ---------- 右栏 ---------- */
   .rail { overflow-y: auto; display: flex; flex-direction: column; gap: 12px; min-height: 0; padding-bottom: 20px; }
+  .rail > * { flex-shrink: 0; }
   .box { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 13px 15px; }
   .box h2 { font-size: 12.5px; font-weight: 700; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
   .box h2 .cnt { font-size: 10.5px; font-weight: 500; color: var(--ink-3); background: var(--panel-2); border-radius: 8px; padding: 1px 7px; }
@@ -205,25 +206,106 @@
   }
   .box h2 .mini-add:hover { color: var(--accent); }
 
-  .goal-mini { margin-bottom: 10px; cursor: pointer; padding: 4px 6px; margin-left: -6px; margin-right: -6px; border-radius: 8px; }
+  .goal-mini { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 8px; padding: 4px 6px; border-radius: 8px; }
   .goal-mini:hover { background: var(--panel-2); }
+  .goal-mini .tx { flex: 1; min-width: 0; }
+  .goal-mini.done .gm-t { text-decoration: line-through; color: var(--ink-3); }
   .goal-mini .gm-t { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; gap: 8px; }
   .goal-mini .gm-t b { font-weight: 600; }
   .goal-mini .gm-t span { color: var(--ink-3); font-size: 11px; white-space: nowrap; }
   .goal-mini .gm-n { font-size: 10.5px; color: var(--ink-3); margin-bottom: 4px; }
-  .bar { height: 4px; background: #f0ede3; border-radius: 2px; overflow: hidden; }
-  .bar i { display: block; height: 100%; border-radius: 2px; }
+  .time-progress { margin: 8px 0 12px; }
+  .time-progress > div { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; color: var(--ink-2); margin-bottom: 5px; }
+  .time-progress strong { color: var(--accent); font-variant-numeric: tabular-nums; }
+  .time-progress progress { display: block; appearance: none; width: 100%; height: 4px; border: 0; border-radius: 2px; overflow: hidden; background: var(--line); color: var(--accent); }
+  .time-progress progress::-webkit-progress-bar { background: var(--line); }
+  .time-progress progress::-webkit-progress-value { background: var(--accent); }
+  .time-progress progress::-moz-progress-bar { background: var(--accent); }
   .empty-hint { font-size: 12px; color: var(--ink-3); line-height: 1.7; padding: 2px 0 6px; }
+
+  .overview { padding: 0; overflow: hidden; }
+  .overview-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 12px; }
+  .overview-head h2 { margin: 0; }
+  .period-tabs {
+    display: grid; grid-template-columns: repeat(3, 1fr); position: relative; isolation: isolate;
+    padding: 2px; border-radius: 6px; background: var(--panel-2); border: 1px solid var(--line);
+  }
+  .period-tabs::before {
+    content: ''; position: absolute; z-index: -1; top: 2px; bottom: 2px; left: 2px;
+    width: calc((100% - 4px) / 3); transform: translateX(calc(var(--page, 0) * 100%));
+    border-radius: 4px; background: var(--panel); box-shadow: 0 1px 3px #40351a30; transition: transform .18s;
+  }
+  .period-tabs button { border: 0; background: none; color: var(--ink-2); padding: 4px 8px; font-size: 12px; }
+  .period-tabs button[aria-selected=true] { color: var(--ink); font-weight: 600; }
+  .goal-pages {
+    display: flex; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain;
+    scrollbar-width: none; background: var(--panel-2);
+  }
+  .goal-pages::-webkit-scrollbar { display: none; }
+  .goal-page {
+    flex: 0 0 100%; min-width: 0; min-height: 142px; padding: 12px 15px;
+    scroll-snap-align: start; scroll-snap-stop: always; display: flex; flex-direction: column;
+    --tint: 246, 251, 245; --period-color: #305944;
+    background: linear-gradient(90deg, rgba(var(--tint),.93), rgba(var(--tint),.74)),
+      url('goal-landscape.jpg') center 74% / cover;
+  }
+  #overviewWeek { --tint: 242, 248, 253; --period-color: #365577; }
+  #overviewHalf { --tint: 253, 247, 239; --period-color: #814d2e; }
+  .period-label, .period-foot { font-size: 11px; font-weight: 600; color: var(--period-color); }
+  .period-mit { margin: auto 0; font-size: 19px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere;
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .period-empty { margin: auto 0; color: var(--ink-2); font-size: 13px; }
+  .period-list { list-style: none; margin: 5px 0; }
+  .period-list li { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 1.55; }
+  .period-list li::before { content: '○'; margin-right: 7px; color: var(--period-color); }
+  .period-list .done { color: var(--ink-2); text-decoration: line-through; }
+  .period-list .done::before { content: '✓'; }
+  .period-foot { margin-top: auto; }
+  @media (prefers-reduced-motion: reduce) { .period-tabs::before { transition: none; } }
+
+  .day-heading time { margin-left: auto; color: var(--ink-2); font-weight: 400; font-size: 12px; }
+  .todo-add { margin-left: auto; flex: none; width: 36px; height: 36px; border-radius: 6px;
+    background: var(--accent-soft); border: 1px solid var(--accent); color: var(--accent); font-size: 24px; line-height: 1; }
+  .day-heading .todo-add { margin-left: 0; }
+  .entry-status { font-size: 11px; color: var(--olive); font-weight: 500; }
+  .entry-status:empty { display: none; }
+  .repeat-list button, .rule-actions button {
+    color: var(--accent); background: none; border: 0; padding: 5px 7px; font: inherit;
+  }
+  .repeat-settings { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 4px; }
+  .repeat-settings summary { cursor: pointer; color: var(--ink-2); font-size: 12px; font-weight: 600; padding: 4px 0; }
+  .repeat-settings summary span { font-weight: 400; }
+  .repeat-list li { display: flex; align-items: center; border-bottom: 1px solid var(--line); padding: 6px 0; gap: 4px; }
+  .repeat-list .rule-edit { text-align: left; color: var(--ink); flex: 1; overflow-wrap: anywhere; min-width: 0; }
+  .repeat-list small { display: block; color: var(--ink-2); margin-top: 3px; }
+  .repeat-form { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; padding-top: 10px; }
+  .repeat-form label { font-size: 12px; color: var(--ink-2); min-width: 0; }
+  .repeat-form input, .repeat-form select { display: block; width: 100%; min-width: 0; margin-top: 4px;
+    border-radius: 5px; border: 1px solid var(--line); color: var(--ink); background: var(--panel); padding: 6px; font: inherit; }
+  .repeat-form > label:first-child, .rule-actions, .interval-settings { grid-column: 1 / -1; }
+  .interval-settings { min-width: 0; border: 0; }
+  .interval-settings > label { display: block; max-width: 120px; }
+  .phase-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(64px, .55fr) auto;
+    align-items: end; gap: 6px; margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--line); }
+  .phase-remove, #addPhase { border: 0; background: none; color: var(--accent); font: inherit; min-height: 32px; }
+  .phase-remove { width: 28px; font-size: 18px; }
+  #addPhase { margin-top: 4px; }
+  .rule-actions { display: flex; justify-content: flex-end; gap: 6px; }
+  .rule-actions button[type=submit] { background: var(--accent-soft); border-radius: 5px; }
 
   .titem { display: flex; gap: 8px; align-items: flex-start; padding: 5px 4px; font-size: 12.5px; line-height: 1.5; border-radius: 7px; }
   .titem:hover { background: var(--panel-2); }
-  .titem .chk {
+  .titem { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+  .titem input { user-select: text; -webkit-user-select: text; }
+  .titem.dragging { background: var(--accent-soft); box-shadow: 0 2px 8px rgba(44,40,35,.14); opacity: .75; }
+  .titem.dragging, .titem.dragging .tx { cursor: grabbing; }
+  .titem .chk, .goal-mini .chk {
     width: 14px; height: 14px; margin-top: 2px; flex: none; padding: 0;
     border: 1.5px solid #c8c2b0; border-radius: 5px; background: none;
     font-size: 9px; color: #fff; line-height: 1;
   }
   .titem.done .tx { color: var(--ink-3); text-decoration: line-through; }
-  .titem.done .chk { background: var(--olive); border-color: var(--olive); }
+  .titem.done .chk, .goal-mini.done .chk { background: var(--olive); border-color: var(--olive); }
   .titem .tx { flex: 1; min-width: 0; cursor: text; }
   .titem .del, .titem .promote {
     border: none; background: none; font-size: 11px; padding: 0 3px; opacity: 0; flex: none;
@@ -234,8 +316,8 @@
   .titem .promote { color: var(--accent); }
   .titem .promote:hover { text-decoration: underline; }
   .bare-input {
-    width: 100%; border: none; background: transparent; font-size: 12.5px;
-    color: var(--ink); padding: 8px 4px 2px; border-top: 1px dashed var(--line); margin-top: 4px;
+    width: 100%; border: 1px solid var(--accent); background: var(--panel); font-size: 14px;
+    color: var(--ink); padding: 8px; border-radius: 6px; margin-bottom: 6px;
   }
   .bare-input::placeholder { color: var(--ink-3); }
 
@@ -259,9 +341,8 @@
     padding: 8px 10px; font-size: 13px; color: var(--ink); background: var(--panel-2);
   }
   .modal input[type=text]:focus { border-color: var(--accent); background: #fff; }
-  .modal .range-row { display: flex; align-items: center; gap: 10px; margin-top: 5px; }
-  .modal input[type=range] { flex: 1; accent-color: var(--accent); }
-  .modal .rv { font-size: 12px; font-weight: 700; color: var(--accent); width: 38px; text-align: right; }
+  .modal .completion-row { display: flex; align-items: center; gap: 8px; }
+  .modal input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--olive); }
   .modal .m-btns { display: flex; gap: 8px; margin-top: 8px; }
   .modal .m-btns button { border-radius: 8px; padding: 8px 14px; font-size: 12.5px; border: 1px solid var(--line); background: none; color: var(--ink-2); }
   .modal .m-btns .primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; margin-left: auto; }
@@ -278,14 +359,14 @@
   button:focus-visible, input:focus-visible, a:focus-visible {
     outline: 2px solid var(--accent); outline-offset: 3px;
   }
-  .tx, .mit, .goal-mini, .wk-bar, .wk-now-head, .wk-next .nh {
+  .tx, .mit, .wk-bar, .wk-now-head, .wk-next .nh {
     border: none; background: none; color: inherit; text-align: left; font: inherit;
   }
   .tx, .mit, .gm-t b, .gm-n { overflow-wrap: anywhere; min-width: 0; }
   .tx { padding: 0; }
   .mit, .wk-bar, .wk-now-head, .wk-next .nh { width: 100%; }
-  .goal-mini { display: block; width: 100%; margin-left: 0; margin-right: 0; }
-  .gm-n, .bar { display: block; }
+  .goal-mini { width: 100%; }
+  .gm-n { display: block; }
   .wk-now-head, .wk-next .nh, .wk-bar, .box h2 { flex-wrap: wrap; }
   .wk-detail, .wk-now-body { grid-template-columns: 250px minmax(0, 1fr); }
   .dp, .goals-pane, .rail, .weeks, .box { min-width: 0; }
@@ -310,18 +391,22 @@
     .wk-now-head .wn { font-size: 18px; }
   }
   @media (max-width: 900px) {
+    html { scroll-padding-top: calc(var(--nav-height, 88px) + 8px); }
     body { height: auto; min-height: 100dvh; overflow: auto; }
-    .topbar { height: auto; min-height: 88px; padding: 10px 12px; gap: 8px 12px; flex-wrap: wrap; }
+    .topbar { position: sticky; top: 0; z-index: 30; height: auto; min-height: 88px; padding: 10px 12px; gap: 8px 12px; flex-wrap: wrap; }
     .topbar .pos { order: 3; width: 100%; font-size: 11px; }
     .half-switch { margin-left: auto; }
     .half-switch button { width: 28px; height: 28px; }
     .ghost-btn { margin-left: 0; padding: 5px 8px; }
     #calendarToggle { display: inline-block; }
-    .layout { display: flex; flex-direction: column; height: auto; padding: 12px; gap: 12px; }
-    .minimap { display: none; max-height: 55dvh; }
+    .layout { display: flex; flex-direction: column; height: auto; padding: 12px; padding-bottom: var(--week-entry-tail, 12px); gap: 12px; }
+    .minimap { display: none; position: fixed; z-index: 29; right: 12px; top: var(--nav-height, 88px);
+      width: min(340px, calc(100% - 24px)); max-height: min(64dvh, calc(100dvh - var(--nav-height, 88px) - 12px));
+      overscroll-behavior: contain; box-shadow: 0 6px 20px #40351a26; }
     .calendar-open .minimap { display: block; }
     .weeks { height: 68dvh; min-height: 360px; padding: 0 2px 20px 0; }
-    .rail { overflow: visible; }
+    .rail { display: contents; overflow: visible; }
+    .overview, .today-box { order: -1; }
     .days-pane { grid-template-columns: minmax(0, 1fr); }
     .dp { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 10px; min-height: 42px; border-right: 0; border-bottom: 1px solid var(--line); padding: 9px 12px; }
     .dp .dh { margin: 0; align-items: center; }
@@ -332,6 +417,19 @@
     .chip-goal, .nadd-input { max-width: 100%; }
     .gline .del, .chip-goal .del, .titem .del, .titem .promote { opacity: 1; }
     .save-error { align-items: flex-start; }
+    input:not([type]), input[type=text] { font-size: 16px; }
+    .modal input[type=text] { font-size: 16px; }
+    .repeat-form input, .repeat-form select { font-size: 16px; }
+  }
+  @media (max-width: 600px) {
+    .topbar { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px 8px; padding: 6px 12px; min-height: 0; }
+    .logo { grid-area: 1 / 1; }
+    .half-switch { grid-area: 1 / 2 / 2 / 4; }
+    .topbar .pos { grid-area: 2 / 1; }
+    .pos span { display: none; }
+    #backNow { grid-area: 2 / 2; }
+    #calendarToggle { grid-area: 2 / 3; }
+    .half-switch button, .topbar .ghost-btn { min-height: 32px; }
   }
 </style>
 </head>
@@ -353,19 +451,66 @@
   <aside class="minimap" id="minimap"></aside>
   <main class="weeks" id="weeks"></main>
   <aside class="rail">
+    <section class="box overview" aria-labelledby="overviewTitle">
+      <div class="overview-head">
+        <h2 id="overviewTitle">目标一览</h2>
+        <div class="period-tabs" role="tablist" aria-label="目标周期">
+          <button role="tab" id="tabToday" aria-selected="true" aria-controls="overviewToday">今日</button>
+          <button role="tab" id="tabWeek" aria-selected="false" tabindex="-1" aria-controls="overviewWeek">本周</button>
+          <button role="tab" id="tabHalf" aria-selected="false" tabindex="-1" aria-controls="overviewHalf">半年</button>
+        </div>
+      </div>
+      <div class="goal-pages">
+        <div class="goal-page" id="overviewToday" role="tabpanel" aria-labelledby="tabToday"></div>
+        <div class="goal-page" id="overviewWeek" role="tabpanel" aria-labelledby="tabWeek" aria-hidden="true"></div>
+        <div class="goal-page" id="overviewHalf" role="tabpanel" aria-labelledby="tabHalf" aria-hidden="true"></div>
+      </div>
+    </section>
+    <section class="box today-box">
+      <h2 class="day-heading">今日待办 <span class="cnt" id="tdCnt"></span><time id="tdDate"></time>
+        <button class="todo-add" aria-label="新增今日待办" title="新增今日待办" aria-controls="todoTodayAdd" aria-expanded="false">＋</button></h2>
+      <input hidden class="bare-input" id="todoTodayAdd" aria-label="添加今日待办" placeholder="今日待办内容" enterkeyhint="done">
+      <div id="todoToday"></div>
+      <details class="repeat-settings">
+        <summary>周期事件 <span id="ruleCount"></span></summary>
+        <ul class="repeat-list"></ul>
+        <form class="repeat-form">
+          <label>事件名称<input type="text" id="ruleText" required maxlength="100000"></label>
+          <label>重复<select id="ruleFrequency"><option value="daily">每天</option><option value="interval">每 N 天</option><option value="weekdays">工作日</option>
+            <option value="weekly">每周</option><option value="monthly">每月</option></select></label>
+          <label>开始日期<input type="date" id="ruleStart" required min="1000-01-01" max="9999-12-31"></label>
+          <fieldset class="interval-settings" id="intervalSettings" aria-label="自定重复周期" hidden disabled>
+            <label>间隔天数<input type="number" id="ruleInterval" min="1" max="9007199254740991" step="1" value="2" inputmode="numeric" required></label>
+            <div id="rulePhases"></div>
+            <template id="phaseTemplate">
+              <div class="phase-row">
+                <label>阶段开始日期<input class="phase-start" type="date" min="1000-01-01" max="9999-12-31" required></label>
+                <label>间隔天数<input class="phase-days" type="number" inputmode="numeric" min="1" max="9007199254740991" step="1" required></label>
+                <button type="button" class="phase-remove" aria-label="移除阶段" title="移除阶段">×</button>
+              </div>
+            </template>
+            <button type="button" id="addPhase">＋ 添加下一阶段</button>
+          </fieldset>
+          <div class="rule-actions"><button type="button" id="ruleCancel" hidden>取消</button><button type="submit" id="ruleSave">添加周期事件</button></div>
+        </form>
+      </details>
+    </section>
     <section class="box">
       <h2>🎯 <span id="goalHalfLabel"></span><button class="mini-add" id="goalAdd" title="添加目标" aria-label="添加半年目标">＋</button></h2>
+      <div id="halfTime"></div>
       <div id="goalList"></div>
     </section>
-    <section class="box">
-      <h2>⏱ <span id="twTitle">本周待办</span> <button class="cnt" id="twRange" hidden></button> <span class="cnt" id="twCnt"></span></h2>
+    <section class="box" id="weekTodoSection" tabindex="-1" aria-labelledby="twTitle">
+      <h2>⏱ <span id="twTitle">本周待办</span> <button class="cnt" id="twRange" hidden></button> <span class="cnt" id="twCnt"></span>
+        <button class="todo-add" aria-label="新增周待办" title="新增周待办" aria-controls="todoWeekAdd" aria-expanded="false">＋</button></h2>
+      <input hidden class="bare-input" id="todoWeekAdd" aria-label="添加所选周待办" placeholder="本周待办内容" enterkeyhint="done">
       <div id="todoWeek"></div>
-      <input class="bare-input" id="todoWeekAdd" aria-label="添加所选周待办" placeholder="＋ 随手记一笔，回车加入">
     </section>
     <section class="box">
-      <h2>🌱 长期清单 <span class="cnt" id="tlCnt"></span></h2>
+      <h2>🌱 长期清单 <span class="cnt" id="tlCnt"></span>
+        <button class="todo-add" aria-label="新增长期事项" title="新增长期事项" aria-controls="todoLongAdd" aria-expanded="false">＋</button></h2>
+      <input hidden class="bare-input" id="todoLongAdd" aria-label="添加长期清单事项" placeholder="长期事项内容" enterkeyhint="done">
       <div id="todoLong"></div>
-      <input class="bare-input" id="todoLongAdd" aria-label="添加长期清单事项" placeholder="＋ 收藏一个长期想法…">
     </section>
     <div class="rail-foot">
       <a href="#" id="exportBtn">导出数据</a> · <a href="#" id="importBtn">导入</a>
@@ -382,13 +527,10 @@
       <input type="text" id="mTitle" placeholder="如：Planner MVP 上线">
     </label>
     <label>备注（可选）
-      <input type="text" id="mNote" placeholder="如：目标 11 月 · 当前 20.1%">
+      <input type="text" id="mNote" placeholder="如：目标 11 月完成">
     </label>
-    <label>进度
-      <div class="range-row">
-        <input type="range" id="mProg" min="0" max="100" step="1" value="0">
-        <span class="rv" id="mProgV">0%</span>
-      </div>
+    <label class="completion-row">
+      <input type="checkbox" id="mDone">已完成
     </label>
     <div class="m-btns">
       <button class="danger" id="mDelete" hidden>删除</button>
@@ -402,19 +544,22 @@
 <div class="save-error" id="saveError" role="alert" hidden><span id="saveErrorText"></span><button id="retrySave">重试</button></div>
 
 <script src="planner-core.js"></script>
+<script src="planner-panels.js"></script>
+<script src="planner-inputs.js"></script>
 <script>
 'use strict';
 /* ================= 工具函数 ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const { LS_KEY, pad2, dkey, addDays, mondayOf, isoWeek, weekKeyOf, mondayOfWeekKey,
-  emptyData, normalize, clone, same, composing, inputValueAfterSave,
+const { LS_KEY, uid, pad2, dkey, addDays, mondayOf, isoWeek, weekKeyOf, mondayOfWeekKey,
+  elapsedProgress, halfGoalDone, goalProgressForCompletion,
+  emptyData, normalize, todoDay, clone, same, composing,
   resolveWeekTarget, assertUnchanged, moveItemById, syncDateState, Store } = PlannerCore;
 const DOW = ['一','二','三','四','五','六','日'];
-const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
 /* ================= 数据 ================= */
-const store = new Store({
+const phone = window.webkit?.messageHandlers?.shiguangPlanner;
+const store = phone ? PlannerCore.createPhoneStore(phone) : new Store({
   getItem: key => localStorage.getItem(key),
   setItem: (key, value) => localStorage.setItem(key, value),
   removeItem: key => localStorage.removeItem(key),
@@ -425,8 +570,9 @@ let retryOperation = null;
 let activeEditor = null;
 let pointerDown = false;
 let composingInput = null;
+let flushAfterComposition = false;
 let renderPending = false;
-const drafts = new Map();
+const failedAdds = new Map();
 
 /* ================= 视图状态 ================= */
 const state = { halfOffset: 0, expanded: new Set(), selWeek: weekKeyOf(new Date()), followNow: true,
@@ -520,6 +666,23 @@ const mutableWeekGoals = (snapshot, key) => (snapshot.weeks[key] ||= { goals: []
 const focusAttr = key => `data-focus="${esc(key)}"`;
 const checkHTML = (item, key) => `<button class="chk" role="checkbox" aria-checked="${item.done}" aria-label="完成：${esc(item.text)}" title="完成/取消" ${focusAttr(key)}>${item.done ? '✓' : ''}</button>`;
 
+function timeProgressHTML(start, end, label) {
+  const time = elapsedProgress(start, end);
+  return `<div class="time-progress" data-start="${+start}" data-end="${+end}">
+    <div><span>${label}已过</span><strong>${time.percent}%</strong></div>
+    <progress max="100" value="${time.fraction * 100}" aria-label="${label}已过 ${time.percent}%"></progress>
+  </div>`;
+}
+function refreshTimeProgress() {
+  document.querySelectorAll('.time-progress').forEach(element => {
+    const time = elapsedProgress(+element.dataset.start, +element.dataset.end);
+    element.querySelector('strong').textContent = time.percent + '%';
+    const bar = element.querySelector('progress');
+    bar.value = time.fraction * 100;
+    bar.setAttribute('aria-label', element.querySelector('span').textContent + ' ' + time.percent + '%');
+  });
+}
+
 function goalStats(key) {
   const g = weekGoals(key);
   return { total: g.length, done: g.filter(x => x.done).length };
@@ -576,7 +739,7 @@ function renderWeeks() {
           <div class="goals-pane">
             <h4>本周目标</h4>
             ${weekGoals(w.key).map(g => glineHTML(g, w.key)).join('') || '<div class="empty-hint">没有记录目标</div>'}
-            <input class="gadd-input" data-week="${w.key}" ${focusAttr(`add:${w.key}`)} aria-label="添加 W${w.wno} 周目标" placeholder="＋ 补充目标，回车加入">
+            <input class="gadd-input" data-week="${w.key}" ${focusAttr(`add:${w.key}`)} aria-label="添加 W${w.wno} 周目标" placeholder="＋ 补充周目标">
           </div>
           ${daysPaneHTML(w, { todayK })}
         </div>
@@ -598,8 +761,9 @@ function renderWeeks() {
         <div class="wk-now-body">
           <div class="goals-pane">
             <h4>本周目标</h4>
+            ${timeProgressHTML(w.monday, addDays(w.monday, 7), '本周时间')}
             ${weekGoals(w.key).map(g => glineHTML(g, w.key, true)).join('')}
-            <input class="gadd-input" data-week="${w.key}" ${focusAttr(`add:${w.key}`)} aria-label="添加 W${w.wno} 周目标" placeholder="＋ 添加周目标，回车加入">
+            <input class="gadd-input" data-week="${w.key}" ${focusAttr(`add:${w.key}`)} aria-label="添加 W${w.wno} 周目标" placeholder="＋ 添加周目标">
           </div>
           ${daysPaneHTML(w, { todayK })}
         </div>
@@ -623,22 +787,23 @@ function renderWeeks() {
 }
 
 /* ================= 右栏 ================= */
-const GOAL_COLORS = ['#c2521e', '#66794a', '#b98a1d', '#8a6d3b', '#4a6fa5', '#7c5cbf'];
-
 function renderGoals() {
   const half = viewedHalf();
+  $('#halfTime').innerHTML = timeProgressHTML(half.start, addDays(half.end, 1), '半年时间');
   const list = data.goals.filter(g => g.hy === half.year && g.hh === half.half);
   const box = $('#goalList');
   if (!list.length) {
     box.innerHTML = `<div class="empty-hint">这半年还没有目标。<br>点右上角 ＋ 立一个大的方向吧。</div>`;
     return;
   }
-  box.innerHTML = list.map((g, i) => `
-    <button class="goal-mini" data-id="${esc(g.id)}" ${focusAttr(`half-goal:${g.id}`)} aria-label="编辑半年目标：${esc(g.title)}">
-      <span class="gm-t"><b>${esc(g.title)}</b><span>${g.progress}%</span></span>
-      ${g.note ? `<span class="gm-n">${esc(g.note)}</span>` : ''}
-      <span class="bar"><i style="width:${g.progress}%;background:${GOAL_COLORS[i % GOAL_COLORS.length]}"></i></span>
-    </button>`).join('');
+  box.innerHTML = list.map(g => `
+    <div class="goal-mini${halfGoalDone(g) ? ' done' : ''}" data-id="${esc(g.id)}">
+      ${checkHTML({ text: g.title, done: halfGoalDone(g) }, `half-goal:${g.id}:check`)}
+      <button class="tx" ${focusAttr(`half-goal:${g.id}`)} aria-label="编辑半年目标：${esc(g.title)}">
+        <span class="gm-t"><b>${esc(g.title)}</b></span>
+        ${g.note ? `<span class="gm-n">${esc(g.note)}</span>` : ''}
+      </button>
+    </div>`).join('');
 }
 
 function selWeekInfo() {
@@ -648,7 +813,20 @@ function selWeekInfo() {
   return { key: state.selWeek, wno, range: `${mon.getMonth()+1}/${mon.getDate()}–${sun.getMonth()+1}/${sun.getDate()}` };
 }
 
+function todoRows(items, keyAttr = '', promote = false) {
+  return items.map(t => `<div class="titem${t.done ? ' done' : ''}" data-id="${esc(t.id)}" ${keyAttr}>
+    ${checkHTML(t, `todo:${t.id}:check`)}
+    <button class="tx" aria-label="编辑待办：${esc(t.text)}" title="长按拖动排序" ${focusAttr(`todo:${t.id}:edit`)}>${esc(t.text)}</button>
+    ${promote ? `<button class="promote" title="排进本周目标" ${focusAttr(`todo:${t.id}:promote`)}>→ 本周</button>` : ''}
+    <button class="del" title="删除" aria-label="删除待办：${esc(t.text)}" ${focusAttr(`todo:${t.id}:delete`)}>×</button>
+  </div>`).join('');
+}
 function renderTodos() {
+  const today = state.today, daily = data.todosDay[today]?.items || [];
+  $('#tdCnt').textContent = daily.filter(t => !t.done).length;
+  $('#tdDate').dateTime = today; $('#tdDate').textContent = `${+today.slice(5, 7)}月${+today.slice(-2)}日`;
+  $('#todoToday').innerHTML = todoRows(daily, `data-day="${today}"`) || '<div class="empty-hint">今天暂无待办</div>';
+  ruleEditor.render();
   const info = selWeekInfo();
   const isCur = info.key === weekKeyOf(new Date());
   $('#twTitle').textContent = isCur ? '本周待办' : `W${info.wno} 待办`;
@@ -660,27 +838,16 @@ function renderTodos() {
     rg.textContent = `${info.range} · ↩ 回到本周`; rg.classList.add('link');
     rg.title = '点击回到本周待办';
   }
-  $('#todoWeekAdd').placeholder = isCur ? '＋ 随手记一笔，回车加入' : `＋ 记到 W${info.wno}（${info.range}）`;
+  $('#todoWeekAdd').placeholder = isCur ? '本周待办内容' : `W${info.wno} 待办内容（${info.range}）`;
+  $('#todoWeekAdd').dataset.week = info.key;
 
   const wkList = data.todosWeek[info.key] || [];
   $('#twCnt').textContent = wkList.filter(t => !t.done).length || '';
-  $('#todoWeek').innerHTML = wkList.length ? wkList.map(t => `
-    <div class="titem${t.done ? ' done' : ''}" data-id="${esc(t.id)}">
-      ${checkHTML(t, `todo:${t.id}:check`)}
-      <button class="tx" aria-label="编辑待办：${esc(t.text)}" ${focusAttr(`todo:${t.id}:edit`)}>${esc(t.text)}</button>
-      <button class="del" title="删除" aria-label="删除待办：${esc(t.text)}" ${focusAttr(`todo:${t.id}:delete`)}>×</button>
-    </div>`).join('')
-    : `<div class="empty-hint">${isCur ? '这周想起的、这周要做完的事。' : '那一周没有待办记录。'}</div>`;
+  $('#todoWeek').innerHTML = todoRows(wkList, `data-week="${info.key}"`) ||
+    `<div class="empty-hint">${isCur ? '这周想起的、这周要做完的事。' : '那一周没有待办记录。'}</div>`;
 
   $('#tlCnt').textContent = data.todosLong.filter(t => !t.done).length || '';
-  $('#todoLong').innerHTML = data.todosLong.length ? data.todosLong.map(t => `
-    <div class="titem${t.done ? ' done' : ''}" data-id="${esc(t.id)}">
-      ${checkHTML(t, `todo:${t.id}:check`)}
-      <button class="tx" aria-label="编辑待办：${esc(t.text)}" ${focusAttr(`todo:${t.id}:edit`)}>${esc(t.text)}</button>
-      <button class="promote" title="排进本周目标" ${focusAttr(`todo:${t.id}:promote`)}>→ 本周</button>
-      <button class="del" title="删除" aria-label="删除待办：${esc(t.text)}" ${focusAttr(`todo:${t.id}:delete`)}>×</button>
-    </div>`).join('')
-    : `<div class="empty-hint">没有期限的想法库，先放在这里。</div>`;
+  $('#todoLong').innerHTML = todoRows(data.todosLong, '', true) || '<div class="empty-hint">没有期限的想法库，先放在这里。</div>';
 }
 
 /* ================= 保存 / 渲染协调 ================= */
@@ -688,6 +855,7 @@ function errorMessage(error) {
   if (error.message === 'CONFLICT') return '其他窗口已修改这份记录。输入已保留，请取消编辑后重新打开；导入请重新选择文件。';
   if (error.message === 'LOCK_TIMEOUT') return '另一个窗口长时间占用计划数据，暂未保存。请关闭异常窗口后重试。';
   if (error.message === 'INVALID_DATA' || error instanceof SyntaxError) return '数据格式不完整或不正确，原数据未被覆盖。请检查备份文件。';
+  if (phone) return '未能读写文件。请检查可用空间和文件权限后重试。';
   return '无法保存到本地存储，输入已保留。请检查浏览器存储权限或可用空间后重试。';
 }
 function reportError(error, retry = null) {
@@ -697,8 +865,14 @@ function reportError(error, retry = null) {
   $('#saveError').hidden = false;
 }
 function clearError() {
+  if (failedAdds.size) { reportAddFailures(); return; }
   $('#saveError').hidden = true;
   retryOperation = null;
+}
+function reportAddFailures() {
+  reportError(`有 ${failedAdds.size} 条新增事项尚未保存，内容已保留，请重试。`, async () => {
+    for (const retry of [...failedAdds.values()]) { if (!await retry()) break; }
+  });
 }
 async function changeData(mutator, options = {}) {
   pendingWrites++;
@@ -725,16 +899,14 @@ function renderAll() {
 }
 function flushRender() {
   renderTimer = null;
-  if (!renderPending || pendingWrites || activeEditor || composingInput || pointerDown || !$('#goalMask').hidden) return;
+  if (!renderPending || pendingWrites || activeEditor || quickEntries.busy || composingInput || pointerDown || todoDrag || !$('#goalMask').hidden) return;
   renderPending = false;
   const active = document.activeElement;
   const focus = active?.dataset.focus || active?.id;
   const fallback = active?.closest('section')?.querySelector('input[data-focus], input[id]');
   const fallbackKey = fallback?.dataset.focus || fallback?.id;
   const selection = active?.tagName === 'INPUT' && active.type === 'text' ? [active.selectionStart, active.selectionEnd] : null;
-  document.querySelectorAll('.gadd-input, .nadd-input').forEach(input => drafts.set(input.dataset.focus, input.value));
-  renderTopbar(); renderMinimap(); renderWeeks(); renderGoals(); renderTodos();
-  document.querySelectorAll('.gadd-input, .nadd-input').forEach(input => { input.value = drafts.get(input.dataset.focus) || ''; });
+  renderTopbar(); renderMinimap(); renderWeeks(); renderGoals(); renderTodos(); renderOverview(new Date());
   const target = findFocus(focus) || findFocus(fallbackKey);
   if (target && target.getClientRects().length) {
     target.focus({ preventScroll: true });
@@ -755,13 +927,17 @@ document.addEventListener('pointercancel', () => { pointerDown = false; if (rend
 document.addEventListener('compositionstart', e => { composingInput = e.target; });
 document.addEventListener('compositionend', () => {
   composingInput = null;
-  if (activeEditor && document.activeElement !== activeEditor.input) activeEditor.commit();
+  if (flushAfterComposition) {
+    flushAfterComposition = false;
+    flushPlannerEdits();
+  } else if (activeEditor && document.activeElement !== activeEditor.input) activeEditor.commit();
   if (renderPending) renderAll();
 });
 const isComposing = e => composing(e) || composingInput === e.target;
 
 function syncClock() {
   const changed = syncDateState(state, new Date());
+  refreshTimeProgress();
   if (changed) renderAll();
   return changed;
 }
@@ -770,24 +946,40 @@ async function synchronize() {
   if (pendingWrites) return;
   await changeData(() => {}, { quiet: true, retry: synchronize });
 }
-function receiveData() {
+async function receiveData() {
   syncClock();
   try {
-    const next = store.read();
+    const next = await store.read();
     if (!same(next, data)) { data = next; renderAll(); }
   } catch (error) { reportError(error, receiveData); }
 }
 window.addEventListener('storage', e => { if (e.key === LS_KEY || e.key === null) receiveData(); });
 window.addEventListener('focus', synchronize);
 window.addEventListener('blur', () => { pointerDown = false; if (renderPending) renderAll(); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) synchronize(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) flushPlannerEdits(); else synchronize();
+});
+window.addEventListener('pagehide', flushPlannerEdits);
 setInterval(synchronize, 30000);
 $('#retrySave').addEventListener('click', () => retryOperation?.());
 
 /* ================= 内联编辑 ================= */
 async function finishEditing() {
-  return !activeEditor || await activeEditor.commit();
+  const edits = await Promise.all([quickEntries.flush(), activeEditor?.commit() ?? true]);
+  return edits.every(Boolean);
 }
+async function flushPlannerEdits() {
+  pointerDown = false;
+  // Never save an unfinished IME candidate; commit after composition completes.
+  if (composingInput) { flushAfterComposition = true; return false; }
+  const saved = await finishEditing();
+  const goalSaved = $('#goalMask').hidden || await (modalSaving || persistGoal());
+  const ruleSaved = await ruleEditor.flush();
+  await store.whenIdle?.();
+  return saved && goalSaved && ruleSaved;
+}
+// Native lifecycle code awaits this before requesting the final widget reload.
+window.plannerFlushPendingEdits = flushPlannerEdits;
 function inlineEdit(button, current, onSave, allowEmpty = false) {
   const input = document.createElement('input');
   input.type = 'text'; input.value = current;
@@ -795,11 +987,22 @@ function inlineEdit(button, current, onSave, allowEmpty = false) {
   input.dataset.focus = button.dataset.focus;
   input.setAttribute('aria-label', button.getAttribute('aria-label') || '编辑');
   button.replaceWith(input); input.focus(); input.select();
-  let saving = null;
+  let saving = null, timer;
+  const save = serialSaver(current, (value, previous) => onSave(value, () => commit(), previous));
+  function schedule() {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      const value = input.value.trim();
+      if (!composingInput && (value || allowEmpty)) save(value);
+    }, SAVE_PAUSE);
+  }
+  input.addEventListener('input', schedule);
+  input.addEventListener('compositionend', schedule);
   const editor = { input, commit };
   activeEditor = editor;
   async function commit(cancel = false) {
     if (saving) return saving;
+    clearTimeout(timer);
     if (composingInput === input) return false;
     const value = input.value.trim();
     if (!cancel && !allowEmpty && !value) {
@@ -807,7 +1010,8 @@ function inlineEdit(button, current, onSave, allowEmpty = false) {
       return false;
     }
     saving = (async () => {
-      if (!cancel && value !== current && !await onSave(value, () => commit())) return false;
+      if (!cancel && !await save(value)) return false;
+      if (!cancel && input.value.trim() !== value) return false;
       const hadFocus = document.activeElement === input;
       input.replaceWith(button);
       if (activeEditor === editor) activeEditor = null;
@@ -916,6 +1120,7 @@ weeksEl.addEventListener('contextmenu', e => {
 });
 
 function selectWeek(key, scroll = false) {
+  $('.layout').style.removeProperty('--week-entry-tail');
   state.selWeek = key; state.followNow = key === weekKeyOf(new Date());
   if (key < weekKeyOf(new Date())) state.expanded.add(key);
   renderAll();
@@ -950,13 +1155,13 @@ weeksEl.addEventListener('click', async e => {
     const original = weekGoals(key).find(item => item.id === id);
     if (!original) return;
     const expected = clone(original);
-    const update = (value, retry) => changeData(snapshot => {
+    const update = (value, retry, previous) => changeData(snapshot => {
       const list = mutableWeekGoals(snapshot, key);
       const item = list.find(item => item.id === id);
       if (!item) throw new Error('CONFLICT');
       if (action === 'delete') { assertUnchanged(item, expected); list.splice(list.indexOf(item), 1); }
       if (action === 'check') { assertUnchanged(item.done, expected.done); item.done = !expected.done; }
-      if (action === 'edit') { assertUnchanged(item.text, expected.text); item.text = value; }
+      if (action === 'edit') { assertUnchanged(item.text, previous); item.text = value; }
     }, { retry });
     if (action === 'edit') inlineEdit(e.target.closest('.tx'), expected.text, update);
     else await update();
@@ -964,33 +1169,12 @@ weeksEl.addEventListener('click', async e => {
   }
   if (mit) {
     const previous = data.days[date]?.mit || '';
-    inlineEdit(mit, previous, (value, retry) => changeData(snapshot => {
-      assertUnchanged(snapshot.days[date]?.mit || '', previous);
+    inlineEdit(mit, previous, (value, retry, saved) => changeData(snapshot => {
+      assertUnchanged(snapshot.days[date]?.mit || '', saved);
       if (value) snapshot.days[date] = { mit: value }; else delete snapshot.days[date];
     }, { retry }), true);
   }
 });
-async function addInput(input) {
-  if (input.dataset.saving || !await finishEditing()) return;
-  const previousSelected = state.selWeek, wasFollowingNow = state.followNow;
-  syncClock();
-  const raw = input.value, value = raw.trim();
-  if (!value) return;
-  input.dataset.saving = 'true'; input.readOnly = true;
-  const key = resolveWeekTarget(input.dataset.week, previousSelected, wasFollowingNow, state.selWeek);
-  const item = { id: uid(), text: value, done: false };
-  const success = await changeData(snapshot => {
-    if (input.id === 'todoLongAdd') snapshot.todosLong.push(item);
-    else if (input.id === 'todoWeekAdd') (snapshot.todosWeek[key] ||= []).push(item);
-    else mutableWeekGoals(snapshot, key).push(item);
-  }, { retry: () => addInput(input) });
-  input.readOnly = false; delete input.dataset.saving;
-  input.value = inputValueAfterSave(input.value, raw, success);
-  if (success) {
-    if (input.dataset.focus) drafts.set(input.dataset.focus, input.value);
-    renderAll();
-  }
-}
 weeksEl.addEventListener('keydown', async e => {
   const reorderTarget = e.target.closest('.gline.reorderable .tx');
   if (reorderTarget && e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
@@ -1004,16 +1188,25 @@ weeksEl.addEventListener('keydown', async e => {
     }
     return;
   }
-  if (e.key !== 'Enter' || isComposing(e)) return;
-  if (e.target.matches('.gadd-input, .nadd-input')) { e.preventDefault(); addInput(e.target); }
 });
-for (const id of ['todoWeekAdd', 'todoLongAdd']) {
-  $('#' + id).addEventListener('keydown', e => {
-    if (e.key === 'Enter' && !isComposing(e)) { e.preventDefault(); addInput(e.target); }
-  });
-}
 
 /* ================= 导航 ================= */
+const topbar = $('.topbar');
+new ResizeObserver(() => {
+  document.documentElement.style.setProperty('--nav-height', topbar.offsetHeight + 'px');
+}).observe(topbar);
+function closeCalendar() {
+  document.body.classList.remove('calendar-open');
+  $('#calendarToggle').setAttribute('aria-expanded', 'false');
+}
+document.addEventListener('pointerdown', e => {
+  if (document.body.classList.contains('calendar-open') && !e.target.closest('#minimap, .topbar')) closeCalendar();
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && document.body.classList.contains('calendar-open')) {
+    closeCalendar(); $('#calendarToggle').focus({ preventScroll: true });
+  }
+});
 $('#minimap').addEventListener('click', async e => {
   if (e.target.id === 'mmBackNow') { backToNow(); return; }
   const cell = e.target.closest('.mm-grid button[data-week]');
@@ -1021,8 +1214,7 @@ $('#minimap').addEventListener('click', async e => {
   syncClock(); state.calendarFocus = cell.dataset.date;
   selectWeek(cell.dataset.week, true);
   if (matchMedia('(max-width: 900px)').matches) {
-    document.body.classList.remove('calendar-open');
-    $('#calendarToggle').setAttribute('aria-expanded', 'false');
+    closeCalendar();
     setTimeout(() => findFocus('week:' + state.selWeek)?.focus({ preventScroll: true }), 0);
   }
 });
@@ -1041,6 +1233,8 @@ $('#minimap').addEventListener('keydown', e => {
 });
 async function backToNow() {
   if (!await finishEditing()) return;
+  $('.layout').style.removeProperty('--week-entry-tail');
+  closeCalendar();
   syncClock();
   state.halfOffset = 0; state.selWeek = weekKeyOf(new Date()); state.followNow = true; state.calendarFocus = dkey(new Date());
   await synchronize(); renderAll();
@@ -1048,6 +1242,7 @@ async function backToNow() {
 }
 async function shiftHalf(delta) {
   if (!await finishEditing()) return;
+  $('.layout').style.removeProperty('--week-entry-tail');
   syncClock(); state.halfOffset += delta;
   const half = viewedHalf();
   state.selWeek = weekKeyOf(half.start); state.followNow = false; state.calendarFocus = dkey(half.start);
@@ -1064,7 +1259,142 @@ $('#calendarToggle').addEventListener('click', () => {
 });
 
 /* ================= 右栏 ================= */
-function todoArray(snapshot, id, long) {
+const rail = $('.rail');
+let todoDrag = null;
+let suppressTodoClickUntil = 0;
+const TODO_HOLD_MS = 350;
+const TODO_DRAG_SLOP = 8;
+const todoList = (snapshot, key) => !key ? snapshot.todosLong :
+  key.includes('-W') ? snapshot.todosWeek[key] || [] : snapshot.todosDay[key]?.items || [];
+
+async function saveTodoPosition(key, id, toIndex, expectedIds) {
+  return changeData(snapshot => {
+    moveItemById(todoList(snapshot, key), id, toIndex, expectedIds);
+  }, { retry: () => saveTodoPosition(key, id, toIndex, expectedIds) });
+}
+
+function placeDraggedTodo(drag) {
+  const rows = [...drag.pane.querySelectorAll('.titem')].filter(row => row !== drag.row);
+  const before = rows.find(row => drag.lastY < row.getBoundingClientRect().top + row.offsetHeight / 2);
+  drag.pane.insertBefore(drag.row, before || null);
+}
+
+function scrollTodoDrag(drag) {
+  if (todoDrag !== drag || !drag.active) return;
+  const mobile = getComputedStyle(rail).overflowY === 'visible';
+  const scroller = mobile ? document.scrollingElement : rail;
+  const bounds = mobile ? {
+    top: topbar.getBoundingClientRect().bottom,
+    bottom: (window.visualViewport?.offsetTop || 0) + (window.visualViewport?.height || innerHeight),
+  } : rail.getBoundingClientRect();
+  const delta = drag.lastY < bounds.top + 48 ? -8 : drag.lastY > bounds.bottom - 48 ? 8 : 0;
+  const previous = scroller.scrollTop;
+  if (delta) scroller.scrollTop += delta;
+  if (scroller.scrollTop !== previous) placeDraggedTodo(drag);
+  drag.frame = requestAnimationFrame(() => scrollTodoDrag(drag));
+}
+
+function beginTodoDrag(target, id, x, y, touch) {
+  const row = target.closest('.titem');
+  if (!row || todoDrag || activeEditor || composingInput || pendingWrites || target.closest('.chk, .del, .promote, input')) return;
+  const key = row.dataset.day || row.dataset.week || null;
+  const expectedIds = todoList(data, key).map(item => item.id);
+  if (expectedIds.length < 2) return;
+  const drag = { row, pane: row.parentElement, key, id: row.dataset.id, expectedIds,
+    inputId: id, touch, startX: x, startY: y, lastY: y, active: false, frame: null, timer: null };
+  todoDrag = drag;
+  drag.timer = setTimeout(() => {
+    if (todoDrag !== drag) return;
+    if (!touch) {
+      try { row.setPointerCapture(id); } catch { finishTodoDrag(true); return; }
+    }
+    drag.active = true;
+    row.classList.add('dragging');
+    scrollTodoDrag(drag);
+  }, TODO_HOLD_MS);
+}
+
+function moveTodoDrag(x, y, event) {
+  const drag = todoDrag;
+  if (!drag) return;
+  if (!drag.active) {
+    // A normal swipe must keep scrolling, not turn into a reorder.
+    if (Math.hypot(x - drag.startX, y - drag.startY) > TODO_DRAG_SLOP) finishTodoDrag(true);
+    return;
+  }
+  if (event.cancelable) event.preventDefault();
+  drag.lastY = y;
+  placeDraggedTodo(drag);
+}
+
+async function finishTodoDrag(cancelled = false) {
+  const drag = todoDrag;
+  if (!drag) return;
+  todoDrag = null;
+  clearTimeout(drag.timer);
+  cancelAnimationFrame(drag.frame);
+  if (!drag.touch && drag.row.hasPointerCapture(drag.inputId)) drag.row.releasePointerCapture(drag.inputId);
+  drag.row.classList.remove('dragging');
+  if (drag.active) {
+    suppressTodoClickUntil = performance.now() + 600;
+    const ids = [...drag.pane.querySelectorAll('.titem')].map(row => row.dataset.id);
+    if (!cancelled && !same(ids, drag.expectedIds)) {
+      if (await saveTodoPosition(drag.key, drag.id, ids.indexOf(drag.id), drag.expectedIds)) toast('已调整待办顺序');
+    }
+    renderAll();
+  } else if (renderPending) renderAll();
+}
+
+rail.addEventListener('pointerdown', e => {
+  if (e.pointerType !== 'touch' && e.button === 0) beginTodoDrag(e.target, e.pointerId, e.clientX, e.clientY, false);
+});
+document.addEventListener('pointermove', e => {
+  if (todoDrag && !todoDrag.touch && todoDrag.inputId === e.pointerId) moveTodoDrag(e.clientX, e.clientY, e);
+});
+document.addEventListener('pointerup', e => {
+  if (todoDrag && !todoDrag.touch && todoDrag.inputId === e.pointerId) finishTodoDrag();
+});
+document.addEventListener('pointercancel', e => {
+  if (todoDrag && !todoDrag.touch && todoDrag.inputId === e.pointerId) finishTodoDrag(true);
+});
+rail.addEventListener('lostpointercapture', e => {
+  if (todoDrag && !todoDrag.touch && todoDrag.inputId === e.pointerId) finishTodoDrag(true);
+});
+rail.addEventListener('touchstart', e => {
+  if (e.touches.length !== 1) { finishTodoDrag(true); return; }
+  const touch = e.changedTouches[0];
+  beginTodoDrag(e.target, touch.identifier, touch.clientX, touch.clientY, true);
+}, { passive: true });
+// Cancel native scrolling only after the hold; changing touch-action mid-gesture is too late.
+document.addEventListener('touchmove', e => {
+  if (!todoDrag?.touch) return;
+  const touch = [...e.changedTouches].find(t => t.identifier === todoDrag.inputId);
+  if (touch) moveTodoDrag(touch.clientX, touch.clientY, e);
+}, { passive: false });
+document.addEventListener('touchend', e => {
+  if (!todoDrag?.touch || ![...e.changedTouches].some(t => t.identifier === todoDrag.inputId)) return;
+  if (todoDrag.active && e.cancelable) e.preventDefault();
+  finishTodoDrag();
+}, { passive: false });
+document.addEventListener('touchcancel', () => { if (todoDrag?.touch) finishTodoDrag(true); });
+document.addEventListener('touchstart', e => { if (todoDrag && e.touches.length > 1) finishTodoDrag(true); }, { passive: true });
+rail.addEventListener('contextmenu', e => { if (todoDrag) e.preventDefault(); });
+rail.addEventListener('click', e => {
+  if (performance.now() < suppressTodoClickUntil) { e.preventDefault(); e.stopImmediatePropagation(); }
+}, true);
+window.addEventListener('blur', () => finishTodoDrag(true));
+document.addEventListener('visibilitychange', () => { if (document.hidden) finishTodoDrag(true); });
+rail.addEventListener('keydown', async e => {
+  const row = e.target.closest('.titem');
+  if (!row || !e.target.matches('.tx') || !e.altKey || !['ArrowUp', 'ArrowDown'].includes(e.key)) return;
+  e.preventDefault();
+  const key = row.dataset.day || row.dataset.week || null, ids = todoList(data, key).map(item => item.id);
+  const from = ids.indexOf(row.dataset.id), to = Math.max(0, Math.min(ids.length - 1, from + (e.key === 'ArrowUp' ? -1 : 1)));
+  if (from !== to && await saveTodoPosition(key, row.dataset.id, to, ids)) toast('已调整待办顺序');
+});
+
+function todoArray(snapshot, id, long, day) {
+  if (day) return snapshot.todosDay[day]?.items || [];
   return long ? snapshot.todosLong : Object.values(snapshot.todosWeek).find(list => list.some(item => item.id === id)) || [];
 }
 document.querySelector('.rail').addEventListener('click', async e => {
@@ -1074,18 +1404,32 @@ document.querySelector('.rail').addEventListener('click', async e => {
   if (!gm && (!holder || !button)) return;
   const id = (gm || holder).dataset.id;
   const long = !!holder?.closest('#todoLong');
+  const day = holder?.dataset.day;
   const action = button?.className;
   if (!await finishEditing()) return;
   syncClock();
-  if (gm) { openGoalModal(id); return; }
-  const original = todoArray(data, id, long).find(item => item.id === id);
+  if (gm) {
+    if (action !== 'chk') { openGoalModal(id); return; }
+    const original = data.goals.find(item => item.id === id);
+    if (!original) return;
+    const expected = clone(original);
+    const update = () => changeData(snapshot => {
+      const goal = snapshot.goals.find(item => item.id === id);
+      if (!goal) throw new Error('CONFLICT');
+      assertUnchanged(goal.progress, expected.progress);
+      goal.progress = goalProgressForCompletion(expected, !halfGoalDone(expected));
+    }, { retry: update });
+    await update();
+    return;
+  }
+  const original = todoArray(data, id, long, day).find(item => item.id === id);
   if (!original) return;
   const expected = clone(original);
-  const update = (value, retry) => changeData((snapshot, now) => {
-    const list = todoArray(snapshot, id, long), item = list.find(item => item.id === id);
+  const update = (value, retry, previous) => changeData((snapshot, now) => {
+    const list = todoArray(snapshot, id, long, day), item = list.find(item => item.id === id);
     if (!item) throw new Error('CONFLICT');
     if (action === 'chk') { assertUnchanged(item.done, expected.done); item.done = !expected.done; }
-    if (action === 'tx') { assertUnchanged(item.text, expected.text); item.text = value; }
+    if (action === 'tx') { assertUnchanged(item.text, previous); item.text = value; }
     if (action === 'del' || action === 'promote') {
       assertUnchanged(item, expected); list.splice(list.indexOf(item), 1);
       if (action === 'promote') mutableWeekGoals(snapshot, weekKeyOf(now)).push({ id: uid(), text: item.text, done: false });
@@ -1096,63 +1440,80 @@ document.querySelector('.rail').addEventListener('click', async e => {
 });
 
 /* ================= 目标弹窗 ================= */
-let editingGoal = null, goalHalf = null, goalReturnFocus = null, modalSaving = false;
+let editingGoal = null, originalGoal = null, goalHalf = null, goalReturnFocus = null, modalSaving = null, goalTimer, writeGoal;
 function openGoalModal(id) {
   const goal = id ? data.goals.find(item => item.id === id) : null;
   if (id && !goal) return;
   editingGoal = goal ? clone(goal) : null;
-  goalHalf = viewedHalf();
+  originalGoal = editingGoal;
+  const idToSave = goal?.id || uid();
+  writeGoal = serialSaver(editingGoal, async (next, previous) => {
+    const ok = await changeData(snapshot => {
+      const index = snapshot.goals.findIndex(item => item.id === idToSave);
+      assertUnchanged(snapshot.goals[index] ?? null, previous);
+      if (!next) snapshot.goals.splice(index, 1);
+      else if (index < 0) snapshot.goals.push(next);
+      else snapshot.goals[index] = next;
+    }, { retry: () => next ? persistGoal() : deleteGoal() });
+    if (ok) { editingGoal = next; $('#mDelete').hidden = !next; }
+    return ok;
+  });
+  goalHalf = { ...viewedHalf(), id: idToSave };
   goalReturnFocus = document.activeElement?.dataset.focus || document.activeElement?.id;
   $('#goalModalTitle').textContent = goal ? '编辑目标' : '添加目标';
   $('#mTitle').value = goal?.title || ''; $('#mNote').value = goal?.note || '';
-  $('#mProg').value = goal?.progress || 0; $('#mProgV').textContent = (goal?.progress || 0) + '%';
+  $('#mDone').checked = halfGoalDone(goal);
   $('#mDelete').hidden = !goal; $('#goalMask').hidden = false;
   $('.topbar').inert = true; $('.layout').inert = true;
   $('#mTitle').focus();
 }
 function closeGoalModal() {
   if (modalSaving) return;
+  clearTimeout(goalTimer);
   $('#goalMask').hidden = true; $('.topbar').inert = false; $('.layout').inert = false;
   (findFocus(goalReturnFocus) || $('#goalAdd')).focus({ preventScroll: true });
   renderAll();
 }
-async function saveGoal() {
-  if (modalSaving || composingInput) return;
+function persistGoal() {
+  clearTimeout(goalTimer);
+  if (composingInput) return false;
   const title = $('#mTitle').value.trim();
-  if (!title) { $('#mTitle').focus(); return; }
-  const values = { title, note: $('#mNote').value.trim(), progress: +$('#mProg').value };
-  const expected = editingGoal;
-  modalSaving = true; $('#mSave').disabled = true;
-  const success = await changeData(snapshot => {
-    if (expected) {
-      const goal = snapshot.goals.find(item => item.id === expected.id);
-      assertUnchanged(goal, expected); Object.assign(goal, values);
-    } else snapshot.goals.push({ id: uid(), ...values, hy: goalHalf.year, hh: goalHalf.half });
-  }, { retry: saveGoal });
-  modalSaving = false; $('#mSave').disabled = false;
-  if (success) closeGoalModal();
+  if (!title) return !editingGoal && !$('#mNote').value.trim();
+  return writeGoal({ id: goalHalf.id, title, note: $('#mNote').value.trim(),
+    progress: goalProgressForCompletion(editingGoal, $('#mDone').checked), hy: goalHalf.year, hh: goalHalf.half });
 }
+function scheduleGoal() {
+  clearTimeout(goalTimer);
+  goalTimer = setTimeout(() => { if (!$('#goalMask').hidden && !modalSaving) persistGoal(); }, SAVE_PAUSE);
+}
+$('#goalMask').addEventListener('input', scheduleGoal);
+$('#goalMask').addEventListener('compositionend', scheduleGoal);
+function finishGoal(action) {
+  if (modalSaving || composingInput) return modalSaving || false;
+  clearTimeout(goalTimer);
+  $('.modal').inert = true;
+  modalSaving = Promise.resolve(action()).then(success => {
+    modalSaving = null; $('.modal').inert = false;
+    if (success) closeGoalModal();
+    else if (!$('#mTitle').value.trim()) $('#mTitle').focus();
+    return success;
+  });
+  return modalSaving;
+}
+const saveGoal = () => finishGoal(persistGoal);
+const cancelGoal = () => finishGoal(() => writeGoal(originalGoal));
 async function deleteGoal() {
   if (!editingGoal || modalSaving || !confirm('确定删除这个目标？')) return;
-  const expected = editingGoal;
-  modalSaving = true;
-  const success = await changeData(snapshot => {
-    const goal = snapshot.goals.find(item => item.id === expected.id);
-    assertUnchanged(goal, expected);
-    snapshot.goals.splice(snapshot.goals.indexOf(goal), 1);
-  }, { retry: deleteGoal });
-  modalSaving = false;
-  if (success) closeGoalModal();
+  return finishGoal(() => writeGoal(null));
 }
 $('#goalAdd').addEventListener('click', async () => { if (await finishEditing()) openGoalModal(null); });
-$('#mProg').addEventListener('input', e => { $('#mProgV').textContent = e.target.value + '%'; });
-$('#mCancel').addEventListener('click', closeGoalModal);
+$('#mCancel').addEventListener('click', cancelGoal);
 $('#mSave').addEventListener('click', saveGoal);
 $('#mDelete').addEventListener('click', deleteGoal);
-$('#goalMask').addEventListener('click', e => { if (e.target === e.currentTarget) closeGoalModal(); });
+$('#goalMask').addEventListener('click', e => { if (e.target === e.currentTarget) saveGoal(); });
 $('#goalMask').addEventListener('keydown', e => {
   if (isComposing(e)) return;
-  if (e.key === 'Escape') { e.preventDefault(); closeGoalModal(); }
+  if (e.key === 'Escape') { e.preventDefault(); cancelGoal(); }
   if (e.key === 'Enter' && e.target.matches('input[type=text]')) { e.preventDefault(); saveGoal(); }
   if (e.key === 'Tab') {
     const items = Array.from($('.modal').querySelectorAll('input, button')).filter(el => !el.disabled && el.getClientRects().length);
@@ -1167,8 +1528,12 @@ $('#exportBtn').addEventListener('click', async e => {
   e.preventDefault();
   if (!await finishEditing()) return;
   try {
-    const latest = store.read();
-    const blob = new Blob([JSON.stringify(latest, null, 2)], { type: 'application/json' });
+    const json = JSON.stringify(await store.read(), null, 2);
+    if (phone) {
+      await phone.postMessage({ action: 'export', json });
+      return;
+    }
+    const blob = new Blob([json], { type: 'application/json' });
     const a = document.createElement('a'), url = URL.createObjectURL(blob);
     a.href = url; a.download = 'planner-' + dkey(new Date()) + '.json'; a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
@@ -1176,25 +1541,39 @@ $('#exportBtn').addEventListener('click', async e => {
 });
 $('#importBtn').addEventListener('click', async e => {
   e.preventDefault();
-  if (await finishEditing()) $('#importFile').click();
+  if (!await finishEditing()) return;
+  if (!phone) { $('#importFile').click(); return; }
+  try {
+    const json = await phone.postMessage({ action: 'import' });
+    if (json != null) await importBackup(json);
+  } catch (error) { reportError(error); }
 });
 $('#importFile').addEventListener('change', async e => {
   const file = e.target.files[0];
   if (!file) return;
   try {
     if (file.size > 10 * 1024 * 1024) throw new Error('INVALID_DATA');
-    const candidate = normalize(JSON.parse(await file.text()));
-    if (!await finishEditing()) return;
-    const expectedRaw = store.storage.getItem(LS_KEY);
-    if (!confirm('导入将替换全部计划数据。文件已经完整验证，但此操作不可撤销，确定继续？')) return;
-    const applyImport = async () => {
-      const success = await changeData(() => {}, { replace: candidate, expectedRaw, retry: applyImport });
-      if (success) { drafts.clear(); document.querySelectorAll('.gadd-input, .nadd-input, .bare-input').forEach(input => { input.value = ''; }); renderAll(); toast('导入成功'); }
-    };
-    await applyImport();
+    await importBackup(await file.text());
   } catch (error) { reportError(error); }
   finally { e.target.value = ''; }
 });
+
+async function importBackup(json) {
+  const candidate = normalize(JSON.parse(json));
+  if (!await finishEditing()) return;
+  const expectedRaw = await store.storage.getItem(LS_KEY);
+  if (!confirm('导入将替换全部计划数据。文件已经完整验证，但此操作不可撤销，确定继续？')) return;
+  const applyImport = async () => {
+    const success = await changeData(() => {}, { replace: candidate, expectedRaw, retry: applyImport });
+    if (success) {
+      failedAdds.clear(); clearError();
+      ruleEditor.reset();
+      document.querySelectorAll('.gadd-input, .nadd-input, .bare-input').forEach(input => { input.value = ''; });
+      renderAll(); toast('导入成功');
+    }
+  };
+  await applyImport();
+}
 
 /* ================= 提示 / 启动 ================= */
 let toastTimer = null;
@@ -1202,11 +1581,43 @@ function toast(message) {
   $('#toast').textContent = message; $('#toast').classList.add('show');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => $('#toast').classList.remove('show'), 2000);
 }
-try { data = store.read(); } catch (error) { reportError(error, receiveData); }
-renderAll();
-synchronize().then(() => {
-  setTimeout(() => document.getElementById('wk-' + state.selWeek)?.scrollIntoView({ block: 'start' }), 0);
-});
+async function startPlanner() {
+  try { data = await store.read(); } catch (error) { reportError(error, receiveData); }
+  await synchronize();
+  renderAll();
+  setTimeout(() => {
+    const weeks = $('#weeks'), selected = document.getElementById('wk-' + state.selWeek);
+    if (selected) weeks.scrollTop += selected.getBoundingClientRect().top - weeks.getBoundingClientRect().top;
+  }, 0);
+}
+const quickEntries = setupQuickEntries(), renderOverview = setupGoalOverview(), ruleEditor = setupRecurrenceEditor();
+const plannerReady = startPlanner();
+window.plannerOpenWeekTodos = async () => {
+  await plannerReady;
+  if (!await finishEditing()) return false;
+  if (!$('#goalMask').hidden) {
+    await saveGoal();
+    if (!$('#goalMask').hidden) return false;
+  }
+  document.activeElement?.blur();
+  await ruleEditor.flush();
+  closeCalendar(); syncClock();
+  state.halfOffset = 0; state.selWeek = weekKeyOf(new Date()); state.followNow = true; state.calendarFocus = state.today;
+  await synchronize(); renderAll();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  flushRender();
+  const section = $('#weekTodoSection');
+  if (matchMedia('(max-width: 900px)').matches) {
+    // Even an empty list at the end of the page must land directly below the pinned header.
+    const layout = $('.layout');
+    layout.style.removeProperty('--week-entry-tail');
+    const below = layout.getBoundingClientRect().bottom - section.getBoundingClientRect().top;
+    const missing = Math.max(0, innerHeight - topbar.offsetHeight - 8 - below);
+    layout.style.setProperty('--week-entry-tail', (12 + Math.ceil(missing)) + 'px');
+  }
+  section.focus({ preventScroll: true }); section.scrollIntoView({ block: 'start', behavior: 'auto' });
+  return true;
+};
 </script>
 </body>
 </html>

@@ -7,7 +7,8 @@ const path = require('node:path');
 const {
   LS_KEY, addDays, dkey, emptyData, isoWeek, mondayOf, mondayOfWeekKey,
   normalize, rolloverTodos, same, composing, inputValueAfterSave,
-  resolveWeekTarget, assertUnchanged, moveItemById, syncDateState, Store, weekKeyOf,
+  resolveWeekTarget, assertUnchanged, moveItemById, syncDateState, Store, weekKeyOf, createPhoneStore,
+  elapsedProgress, halfGoalDone, goalProgressForCompletion,
 } = require('../app/planner-core.js');
 
 const validData = () => ({
@@ -53,13 +54,133 @@ test('strict normalization rejects incomplete, nested-malformed, and executable 
   assert.throws(() => normalize({ ...emptyData(), weeks: { '2026-W36': {} } }), /INVALID_DATA/);
   assert.throws(() => normalize({ ...validData(), goals: [{ ...validData().goals[0], progress: '<svg onload=alert(1)>' }] }), /INVALID_DATA/);
   assert.throws(() => normalize({ ...validData(), todosLong: [{ id: 'todo-1', text: 'Duplicate id', done: false }] }), /INVALID_DATA/);
-  assert.deepEqual(normalize(validData()), validData());
+  assert.deepEqual(normalize(validData()), { ...validData(), todosDay: {}, recurringTodos: [] });
+});
+
+test('recurring todos use local daily, weekday, weekly and month-end schedules', async () => {
+  let now;
+  const store = new Store(new MemoryStorage(), new Locks(), () => now);
+  const readOn = async date => {
+    now = new Date(date + 'T00:01:00');
+    const data = await store.change(() => {});
+    return (data.todosDay[date]?.items || []).map(t => t.text);
+  };
+  now = new Date('2028-01-29T23:59:00');
+  await store.change(data => {
+    data.recurringTodos = ['daily', 'weekdays', 'weekly', 'monthly'].map(frequency =>
+      ({ id: frequency, text: frequency, frequency, start: '2028-01-31' }));
+  });
+  assert.deepEqual(await readOn('2028-01-30'), []);
+  assert.deepEqual(await readOn('2028-01-31'), ['daily', 'weekdays', 'weekly', 'monthly']);
+  assert.deepEqual(await readOn('2028-02-05'), ['daily']);
+  assert.deepEqual(await readOn('2028-02-07'), ['daily', 'weekdays', 'weekly']);
+  assert.deepEqual(await readOn('2028-02-29'), ['daily', 'weekdays', 'monthly']);
+  assert.deepEqual(await readOn('2028-03-12'), ['daily']); // DST starts locally
+  assert.deepEqual(await readOn('2028-03-31'), ['daily', 'weekdays', 'monthly']);
+  assert.deepEqual(await readOn('2029-02-28'), ['daily', 'weekdays', 'monthly']);
+  assert.equal((await store.read()).todosDay['2028-02-06'], undefined, 'no backlog for unopened days');
+});
+
+test('each rule has its own calendar-day interval, re-anchored on each phase start', async () => {
+  const rules = [
+    { id: 'a', text: 'A', frequency: 'interval', start: '2026-03-06', intervalDays: 2,
+      phases: [{ start: '2026-03-11', intervalDays: 3 }, { start: '2026-03-16', intervalDays: 1 }] },
+    { id: 'b', text: 'B', frequency: 'interval', start: '2026-03-07', intervalDays: 4 },
+  ];
+  const storage = new MemoryStorage(), locks = new Locks();
+  let now = new Date('2026-03-04T23:59:00');
+  const store = new Store(storage, locks, () => now);
+  await store.change(data => { data.recurringTodos = rules; });
+  for (const [date, expected] of [
+    ['05', ''], ['06', 'A'], ['07', 'B'], ['08', 'A'], ['09', ''], ['10', 'A'], ['11', 'AB'],
+    ['12', ''], ['13', ''], ['14', 'A'], ['15', 'B'], ['16', 'A'], ['17', 'A'],
+  ]) {
+    const key = '2026-03-' + date;
+    for (const time of ['00:01', '23:59']) {
+      now = new Date(key + 'T' + time + ':00');
+      const data = await store.change(() => {});
+      assert.equal((data.todosDay[key]?.items || []).map(t => t.text).join(''), expected, key);
+    }
+  }
+  assert.deepEqual((await new Store(storage, locks).read()).recurringTodos, rules);
+});
+
+test('daily occurrences are independent; retries, imports and other windows cannot resurrect deleted items', async () => {
+  let now = new Date('2026-12-31T23:59:00');
+  const storage = new MemoryStorage(JSON.stringify(validData())), locks = new Locks();
+  const a = new Store(storage, locks, () => now), b = new Store(storage, locks, () => now);
+  const rule = { id: 'r1', text: 'Review', start: '2026-01-01', frequency: 'daily' };
+  await a.change(data => data.recurringTodos.push(rule));
+  const day = '2026-12-31';
+  await Promise.all([a.change(data => { data.todosDay[day].items[0].done = true; }), b.change(() => {})]);
+  assert.deepEqual((await b.read()).todosDay[day].items.map(t => t.done), [true]);
+  await a.change(data => { data.todosDay[day].items.pop(); });
+  const backup = JSON.parse(storage.getItem(LS_KEY));
+  await b.change(() => {}, { replace: backup, expectedRaw: storage.getItem(LS_KEY) });
+  assert.deepEqual((await b.read()).todosDay[day], { items: [], issued: ['r1'] });
+  now = new Date('2027-01-01T00:01:00');
+  const next = await a.change(data => { data.recurringTodos[0].text = 'Updated'; });
+  assert.deepEqual(next.todosDay['2027-01-01'].items.map(t => [t.text, t.done]), [['Updated', false]]);
+  await a.change(data => data.recurringTodos.pop());
+  now = new Date('2027-01-02T00:01:00');
+  const stopped = await b.change(() => {});
+  assert.equal(stopped.todosDay['2027-01-02'], undefined);
+  assert.equal(stopped.todosDay['2027-01-01'].items[0].text, 'Updated');
+});
+
+test('malformed recurrence schedules and day records cannot overwrite a backup', async () => {
+  const json = JSON.stringify(validData()), storage = new MemoryStorage(json);
+  const store = new Store(storage, new Locks());
+  const rule = { id: 'r', text: 'event', start: '2026-09-03', frequency: 'daily' };
+  const intervalRule = { ...rule, frequency: 'interval', intervalDays: 3 };
+  for (const extra of [
+    { recurringTodos: [rule, rule] }, { recurringTodos: [{ ...rule, start: '2026-02-29' }] },
+    { recurringTodos: [{ ...rule, frequency: 'unknown' }] }, { recurringTodos: null },
+    ...[undefined, '2', 0, -1, 1.5, 1e20].map(n => ({ recurringTodos: [{ ...intervalRule, intervalDays: n }] })),
+    ...[null, [{ start: rule.start, intervalDays: 1 }], [{ start: '2026-09-04', intervalDays: 0 }],
+      [{ start: '2026-09-06', intervalDays: 2 }, { start: '2026-09-05', intervalDays: 2 }],
+    ].map(phases => ({ recurringTodos: [{ ...intervalRule, phases }] })),
+    { todosDay: { 'not-a-date': { issued: [], items: [] } } },
+    { todosDay: { '2026-09-03': { issued: 'r', items: [] } } },
+  ]) {
+    await assert.rejects(store.change(() => {}, { replace: { ...validData(), ...extra }, expectedRaw: json }), /INVALID_DATA/);
+    assert.equal(storage.getItem(LS_KEY), json);
+  }
+});
+
+test('time progress uses real local calendar intervals and clamps outside the period', () => {
+  const start = new Date(2026, 10, 2), end = addDays(start, 7);
+  assert.equal(elapsedProgress(start, end, start).percent, 0);
+  assert.equal(elapsedProgress(start, end, new Date(+start + (+end - +start) / 2)).percent, 50);
+  assert.equal(elapsedProgress(start, end, new Date(+end - 1)).percent, 99);
+  assert.equal(elapsedProgress(start, end, addDays(end, 1)).percent, 100);
+  assert.equal(elapsedProgress(start, end, addDays(start, -1)).percent, 0);
+  const leapStart = new Date(2028, 0, 1), leapEnd = new Date(2028, 6, 1);
+  assert.equal(elapsedProgress(leapStart, leapEnd, new Date(+leapStart + (+leapEnd - +leapStart) / 2)).percent, 50);
+  for (const day of [new Date(2026, 2, 8), new Date(2026, 10, 1)]) {
+    const mon = mondayOf(day), next = addDays(mon, 7);
+    assert.equal(elapsedProgress(mon, next, new Date(+mon + (+next - +mon) / 2)).fraction, 0.5);
+    if (process.env.TZ === 'America/Los_Angeles') assert.equal((next - mon) / 3600000, day.getMonth() === 2 ? 167 : 169);
+  }
+});
+
+test('half goal checklists preserve legacy progress until toggled, including backup round trips', () => {
+  const partial = validData().goals[0];
+  assert.equal(halfGoalDone(partial), false);
+  assert.equal(goalProgressForCompletion(partial, false), 25);
+  assert.equal(goalProgressForCompletion(partial, true), 100);
+  assert.equal(goalProgressForCompletion({ ...partial, progress: 100 }, false), 0);
+  assert.equal(goalProgressForCompletion(null, false), 0);
+  assert.equal(goalProgressForCompletion(null, true), 100);
+  assert.equal(halfGoalDone({ ...partial, progress: 99.9 }), false);
+  assert.equal(halfGoalDone({ ...partial, progress: 100 }), true);
+  assert.equal(normalize(JSON.parse(JSON.stringify(validData()))).goals[0].progress, 25);
 });
 
 test('invalid replacement is atomic and does not overwrite the previous planner', async () => {
   const original = JSON.stringify(validData()), storage = new MemoryStorage(original);
   const store = new Store(storage, new Locks(), () => new Date('2026-09-03T12:00:00'));
-  store.read();
+  await store.read();
   await assert.rejects(store.change(() => {}, { replace: { ...emptyData(), weeks: { '2026-W36': {} } }, expectedRaw: original }), /INVALID_DATA/);
   assert.equal(storage.getItem(LS_KEY), original);
 });
@@ -68,7 +189,7 @@ test('a valid replacement refuses stale imports', async () => {
   const original = JSON.stringify(validData()), storage = new MemoryStorage(original), locks = new Locks();
   const a = new Store(storage, locks, () => new Date('2026-09-03T12:00:00'));
   const b = new Store(storage, locks, () => new Date('2026-09-03T12:00:00'));
-  a.read(); b.read();
+  await a.read(); await b.read();
   await b.change(data => data.todosLong.push({ id: 'newer', text: 'Newer record', done: false }));
   await assert.rejects(a.change(() => {}, { replace: emptyData(), expectedRaw: a.raw }), /CONFLICT/);
   assert.equal(normalize(JSON.parse(storage.getItem(LS_KEY))).todosLong.at(-1).id, 'newer');
@@ -119,7 +240,7 @@ test('field preconditions detect conflicting edits instead of losing one', async
   const storage = new MemoryStorage(JSON.stringify(validData())), locks = new Locks();
   const a = new Store(storage, locks, () => new Date('2026-09-03T12:00:00'));
   const b = new Store(storage, locks, () => new Date('2026-09-03T12:00:00'));
-  const expectedA = a.read().goals[0], expectedB = b.read().goals[0];
+  const expectedA = (await a.read()).goals[0], expectedB = (await b.read()).goals[0];
   await a.change(data => { assertUnchanged(data.goals[0], expectedA); data.goals[0].title = 'Tab A edit'; });
   await assert.rejects(b.change(data => { assertUnchanged(data.goals[0], expectedB); data.goals[0].title = 'Tab B edit'; }), /CONFLICT/);
   assert.equal(normalize(JSON.parse(storage.getItem(LS_KEY))).goals[0].title, 'Tab A edit');
@@ -163,10 +284,83 @@ test('input method composition is recognized', () => {
   assert.equal(composing({ isComposing: false, keyCode: 13 }), false);
 });
 
+test('phone file bridge serializes writes, survives relaunch, and retries after a failed save', async () => {
+  let json, fail = false;
+  const bridge = { async postMessage(message) {
+    await new Promise(resolve => setTimeout(resolve, 2));
+    if (message.action === 'read') return json;
+    assert.equal(message.action, 'write');
+    if (fail) throw new Error('FILE_ERROR');
+    json = message.json;
+  } };
+  const phone = createPhoneStore(bridge);
+  assert.deepEqual(await phone.read(), emptyData());
+  const add = id => data => data.todosLong.push({ id, text: id, done: false });
+  await Promise.all([phone.change(add('first')), phone.change(add('second'))]);
+  fail = true;
+  await assert.rejects(phone.change(add('third')), /FILE_ERROR/);
+  assert.equal(phone.raw, json);
+  fail = false;
+  await phone.change(add('third'));
+  const relaunched = createPhoneStore(bridge);
+  assert.deepEqual((await relaunched.read()).todosLong.map(item => item.id), ['first', 'second', 'third']);
+});
+
 test('input text is cleared only after its exact value is saved', () => {
   assert.equal(inputValueAfterSave('Important draft', 'Important draft', false), 'Important draft');
   assert.equal(inputValueAfterSave('Changed while saving', 'Old draft', true), 'Changed while saving');
   assert.equal(inputValueAfterSave('Saved draft', 'Saved draft', true), '');
+});
+
+test('phone todo order survives queued additions, manual sorting, rollover and relaunch', async () => {
+  let json = null;
+  const bridge = { async postMessage(message) {
+    await new Promise(resolve => setTimeout(resolve, 1));
+    if (message.action === 'read') return json;
+    json = message.json;
+  } };
+  const phone = createPhoneStore(bridge);
+  phone.now = () => new Date('2026-09-03T12:00:00');
+  const key = '2026-W36';
+  await Promise.all(['a', 'b', 'c'].map(id => phone.change(data => {
+    (data.todosWeek[key] ||= []).unshift({ id, text: id, done: id === 'b' });
+    data.todosLong.push({ id: 'long-' + id, text: id, done: false });
+  })));
+  assert.deepEqual((await phone.read()).todosWeek[key].map(t => t.id), ['c', 'b', 'a']);
+  await phone.change(data => {
+    moveItemById(data.todosWeek[key], 'a', 0, ['c', 'b', 'a']);
+    moveItemById(data.todosLong, 'long-c', 0, ['long-a', 'long-b', 'long-c']);
+  });
+  await assert.rejects(phone.change(data => moveItemById(data.todosWeek[key], 'a', 1, ['c', 'b', 'a'])), /CONFLICT/);
+  const restored = await createPhoneStore(bridge).read();
+  assert.deepEqual(restored.todosWeek[key].map(t => t.id), ['a', 'c', 'b']);
+  assert.equal(restored.todosWeek[key][2].done, true);
+  assert.deepEqual(restored.todosLong.map(t => t.id), ['long-c', 'long-a', 'long-b']);
+  restored.todosWeek['2026-W37'] = [{ id: 'new-week', text: 'Next', done: false }];
+  rolloverTodos(restored, new Date('2026-09-07T00:00:00'));
+  assert.deepEqual(restored.todosWeek['2026-W37'].map(t => t.id), ['new-week', 'a', 'c']);
+  assert.deepEqual(restored.todosWeek[key].map(t => t.id), ['b']);
+});
+
+test('phone background flush waits for queued native writes, including a later edit', async () => {
+  let json, release;
+  const gate = new Promise(resolve => { release = resolve; });
+  const phone = createPhoneStore({ async postMessage(message) {
+    if (message.action === 'read') return json;
+    await gate;
+    json = message.json;
+  } });
+  const add = id => data => data.todosLong.push({ id, text: id, done: false });
+  const first = phone.change(add('first'));
+  let drained = false;
+  const flush = phone.whenIdle().then(() => { drained = true; });
+  const second = phone.change(add('second'));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(drained, false);
+  release();
+  await flush;
+  assert.deepEqual(JSON.parse(json).todosLong.map(item => item.id), ['first', 'second']);
+  await Promise.all([first, second]);
 });
 
 test('UI source contains responsive, persistence, timing, focus, and escaping guards', () => {
@@ -183,5 +377,5 @@ test('UI source contains responsive, persistence, timing, focus, and escaping gu
   assert.match(html, /suppressedGoalClick/);
   assert.doesNotMatch(html, /class="drag"/);
   assert.match(html, /saveGoalPosition/);
-  assert.match(html, /inputValueAfterSave\(input\.value, raw, success\)/);
+  assert.match(html, /plannerFlushPendingEdits/);
 });

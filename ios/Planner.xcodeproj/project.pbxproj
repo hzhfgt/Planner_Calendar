@@ -1,0 +1,428 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		A00000000000000000000001 /* PlannerApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000001 /* PlannerApp.swift */; };
+		A00000000000000000000002 /* PlannerController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000002 /* PlannerController.swift */; };
+		A00000000000000000000003 /* PlannerFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000003 /* PlannerFiles.swift */; };
+		A00000000000000000000004 /* PlannerIcon60@2x.png in Resources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000004 /* PlannerIcon60@2x.png */; };
+		A00000000000000000000005 /* app in Resources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000005 /* app */; };
+		A00000000000000000000006 /* PlannerIcon60@3x.png in Resources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000008 /* PlannerIcon60@3x.png */; };
+		A10000000000000000000001 /* PlannerUITests/PlannerUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000001 /* PlannerUITests/PlannerUITests.swift */; };
+		A20000000000000000000001 /* PlannerWidgetData.swift in App Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000001 /* PlannerWidgetData.swift */; };
+		A20000000000000000000002 /* PlannerWidgetData.swift in Widget Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000001 /* PlannerWidgetData.swift */; };
+		A20000000000000000000003 /* PlannerWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000002 /* PlannerWidget.swift */; };
+		A20000000000000000000004 /* PlannerWidgetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000003 /* PlannerWidgetView.swift */; };
+		A20000000000000000000005 /* PlannerWidget.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = B20000000000000000000004 /* PlannerWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		A20000000000000000000006 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000009 /* Assets.xcassets */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		D20000000000000000000002 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = D00000000000000000000002 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = D20000000000000000000001;
+			remoteInfo = PlannerWidget;
+		};
+		D10000000000000000000002 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = D00000000000000000000002 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = D00000000000000000000001;
+			remoteInfo = Planner;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		E20000000000000000000003 /* Embed App Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				A20000000000000000000005 /* PlannerWidget.appex in Embed App Extensions */,
+			);
+			name = "Embed App Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		B00000000000000000000001 /* PlannerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlannerApp.swift; sourceTree = "<group>"; };
+		B00000000000000000000002 /* PlannerController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlannerController.swift; sourceTree = "<group>"; };
+		B00000000000000000000003 /* PlannerFiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlannerFiles.swift; sourceTree = "<group>"; };
+		B00000000000000000000004 /* PlannerIcon60@2x.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "PlannerIcon60@2x.png"; sourceTree = "<group>"; };
+		B00000000000000000000005 /* app */ = {isa = PBXFileReference; lastKnownFileType = folder; name = app; path = ../app; sourceTree = SOURCE_ROOT; };
+		B00000000000000000000006 /* Planner.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Planner.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B00000000000000000000007 /* Planner.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Planner.xcconfig; sourceTree = SOURCE_ROOT; };
+		B00000000000000000000008 /* PlannerIcon60@3x.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "PlannerIcon60@3x.png"; sourceTree = "<group>"; };
+		B00000000000000000000009 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		B10000000000000000000001 /* PlannerUITests/PlannerUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlannerUITests/PlannerUITests.swift; sourceTree = SOURCE_ROOT; };
+		B10000000000000000000002 /* PlannerUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PlannerUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		B20000000000000000000001 /* PlannerWidgetData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/PlannerWidgetData.swift; sourceTree = SOURCE_ROOT; };
+		B20000000000000000000002 /* PlannerWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlannerWidget.swift; sourceTree = "<group>"; };
+		B20000000000000000000003 /* PlannerWidgetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlannerWidgetView.swift; sourceTree = "<group>"; };
+		B20000000000000000000004 /* PlannerWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = PlannerWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		B20000000000000000000005 /* Widget Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		B20000000000000000000006 /* Planner.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Planner.entitlements; sourceTree = SOURCE_ROOT; };
+		B20000000000000000000007 /* PlannerShared.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = PlannerShared.xcconfig; sourceTree = SOURCE_ROOT; };
+		B20000000000000000000008 /* PlannerWidget.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = PlannerWidget.xcconfig; sourceTree = SOURCE_ROOT; };
+		B20000000000000000000009 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		E20000000000000000000002 /* Widget Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E00000000000000000000002 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		C00000000000000000000001 = {
+			isa = PBXGroup;
+			children = (
+				C00000000000000000000002 /* Planner */,
+				C20000000000000000000001 /* PlannerWidget */,
+				B20000000000000000000001 /* PlannerWidgetData.swift */,
+				B20000000000000000000006 /* Planner.entitlements */,
+				B20000000000000000000007 /* PlannerShared.xcconfig */,
+				B20000000000000000000008 /* PlannerWidget.xcconfig */,
+				B00000000000000000000005 /* app */,
+				B00000000000000000000007 /* Planner.xcconfig */,
+				B10000000000000000000001 /* PlannerUITests/PlannerUITests.swift */,
+				C00000000000000000000003 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		C00000000000000000000002 /* Planner */ = {
+			isa = PBXGroup;
+			children = (
+				B00000000000000000000001 /* PlannerApp.swift */,
+				B00000000000000000000002 /* PlannerController.swift */,
+				B00000000000000000000003 /* PlannerFiles.swift */,
+				B00000000000000000000004 /* PlannerIcon60@2x.png */,
+				B00000000000000000000008 /* PlannerIcon60@3x.png */,
+				B00000000000000000000009 /* Info.plist */,
+			);
+			path = Planner;
+			sourceTree = "<group>";
+		};
+		C00000000000000000000003 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				B00000000000000000000006 /* Planner.app */,
+				B10000000000000000000002 /* PlannerUITests.xctest */,
+				B20000000000000000000004 /* PlannerWidget.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		C20000000000000000000001 /* PlannerWidget */ = {
+			isa = PBXGroup;
+			children = (
+				B20000000000000000000002 /* PlannerWidget.swift */,
+				B20000000000000000000003 /* PlannerWidgetView.swift */,
+				B20000000000000000000005 /* Widget Info.plist */,
+				B20000000000000000000009 /* Assets.xcassets */,
+			);
+			path = PlannerWidget;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		D00000000000000000000001 /* Planner */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F00000000000000000000002 /* Build configuration list for PBXNativeTarget "Planner" */;
+			buildPhases = (
+				E00000000000000000000001 /* Sources */,
+				E00000000000000000000002 /* Frameworks */,
+				E00000000000000000000003 /* Resources */,
+				E20000000000000000000003 /* Embed App Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				D20000000000000000000003 /* Widget Target Dependency */,
+			);
+			name = Planner;
+			productName = Planner;
+			productReference = B00000000000000000000006 /* Planner.app */;
+			productType = "com.apple.product-type.application";
+		};
+		D10000000000000000000001 /* PlannerUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F10000000000000000000001 /* Build configuration list for PBXNativeTarget "PlannerUITests" */;
+			buildPhases = (
+				E10000000000000000000001 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				D10000000000000000000003 /* PBXTargetDependency */,
+			);
+			name = PlannerUITests;
+			productName = PlannerUITests;
+			productReference = B10000000000000000000002 /* PlannerUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		D20000000000000000000001 /* PlannerWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F20000000000000000000001 /* Build configuration list for PlannerWidget */;
+			buildPhases = (
+				E20000000000000000000001 /* Widget Sources */,
+				E20000000000000000000002 /* Widget Frameworks */,
+				E20000000000000000000004 /* Widget Resources */,
+			);
+			buildRules = ();
+			dependencies = ();
+			name = PlannerWidget;
+			productName = PlannerWidget;
+			productReference = B20000000000000000000004 /* PlannerWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		D00000000000000000000002 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				LastUpgradeCheck = 2610;
+				TargetAttributes = {
+					D00000000000000000000001 = {
+						ProvisioningStyle = Automatic;
+						SystemCapabilities = {com.apple.ApplicationGroups.iOS = {enabled = 1; }; };
+					};
+					D20000000000000000000001 = {
+						ProvisioningStyle = Automatic;
+						SystemCapabilities = {com.apple.ApplicationGroups.iOS = {enabled = 1; }; };
+					};
+				};
+			};
+			buildConfigurationList = F00000000000000000000001 /* Build configuration list for PBXProject "Planner" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = "zh-Hans";
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				"zh-Hans",
+				en,
+				Base,
+			);
+			mainGroup = C00000000000000000000001;
+			productRefGroup = C00000000000000000000003 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				D00000000000000000000001 /* Planner */,
+				D10000000000000000000001 /* PlannerUITests */,
+				D20000000000000000000001 /* PlannerWidget */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		E20000000000000000000004 /* Widget Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A20000000000000000000006 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E00000000000000000000003 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A00000000000000000000004 /* PlannerIcon60@2x.png in Resources */,
+				A00000000000000000000006 /* PlannerIcon60@3x.png in Resources */,
+				A00000000000000000000005 /* app in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		E00000000000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A00000000000000000000001 /* PlannerApp.swift in Sources */,
+				A00000000000000000000002 /* PlannerController.swift in Sources */,
+				A00000000000000000000003 /* PlannerFiles.swift in Sources */,
+				A20000000000000000000001 /* PlannerWidgetData.swift in App Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E10000000000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A10000000000000000000001 /* PlannerUITests/PlannerUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E20000000000000000000001 /* Widget Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A20000000000000000000002 /* PlannerWidgetData.swift in Widget Sources */,
+				A20000000000000000000003 /* PlannerWidget.swift in Sources */,
+				A20000000000000000000004 /* PlannerWidgetView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		D20000000000000000000003 /* Widget Target Dependency */ = {
+			isa = PBXTargetDependency;
+			target = D20000000000000000000001 /* PlannerWidget */;
+			targetProxy = D20000000000000000000002 /* PBXContainerItemProxy */;
+		};
+		D10000000000000000000003 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = D00000000000000000000001 /* Planner */;
+			targetProxy = D10000000000000000000002 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		F20000000000000000000002 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = B20000000000000000000008 /* PlannerWidget.xcconfig */;
+			buildSettings = {
+				DEVELOPMENT_TEAM = 5288Q6WY5W;
+			};
+			name = Debug;
+		};
+		F20000000000000000000003 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = B20000000000000000000008 /* PlannerWidget.xcconfig */;
+			buildSettings = {
+				DEVELOPMENT_TEAM = 5288Q6WY5W;
+			};
+			name = Release;
+		};
+		F00000000000000000000003 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		F00000000000000000000004 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		F00000000000000000000005 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = B00000000000000000000007 /* Planner.xcconfig */;
+			buildSettings = {
+				DEVELOPMENT_TEAM = 5288Q6WY5W;
+			};
+			name = Debug;
+		};
+		F00000000000000000000006 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = B00000000000000000000007 /* Planner.xcconfig */;
+			buildSettings = {
+				DEVELOPMENT_TEAM = 5288Q6WY5W;
+			};
+			name = Release;
+		};
+		F10000000000000000000002 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.personal.shiguangplanner.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = Planner;
+			};
+			name = Debug;
+		};
+		F10000000000000000000003 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.personal.shiguangplanner.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = Planner;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		F20000000000000000000001 /* Build configuration list for PlannerWidget */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F20000000000000000000002 /* Debug */,
+				F20000000000000000000003 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F00000000000000000000001 /* Build configuration list for PBXProject "Planner" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F00000000000000000000003 /* Debug */,
+				F00000000000000000000004 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F00000000000000000000002 /* Build configuration list for PBXNativeTarget "Planner" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F00000000000000000000005 /* Debug */,
+				F00000000000000000000006 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F10000000000000000000001 /* Build configuration list for PBXNativeTarget "PlannerUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F10000000000000000000002 /* Debug */,
+				F10000000000000000000003 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = D00000000000000000000002 /* Project object */;
+}

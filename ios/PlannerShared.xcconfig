@@ -1,0 +1,3 @@
+// Keep the app, extension, and shared container identifiers in one place.
+PLANNER_BUNDLE_IDENTIFIER = com.personal.shiguangplanner
+PLANNER_APP_GROUP = group.$(PLANNER_BUNDLE_IDENTIFIER)

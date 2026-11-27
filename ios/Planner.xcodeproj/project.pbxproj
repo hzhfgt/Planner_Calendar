@@ -20,6 +20,14 @@
 		A20000000000000000000004 /* PlannerWidgetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000003 /* PlannerWidgetView.swift */; };
 		A20000000000000000000005 /* PlannerWidget.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = B20000000000000000000004 /* PlannerWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		A20000000000000000000006 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000009 /* Assets.xcassets */; };
+		A30000000000000000000001 /* HealthModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000000000000000000001 /* HealthModels.swift */; };
+		A30000000000000000000002 /* HealthStorage.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000000000000000000002 /* HealthStorage.swift */; };
+		A30000000000000000000003 /* HealthKitStepsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000000000000000000003 /* HealthKitStepsService.swift */; };
+		A30000000000000000000004 /* MealAIService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000000000000000000004 /* MealAIService.swift */; };
+		A30000000000000000000005 /* HealthStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000000000000000000005 /* HealthStore.swift */; };
+		A30000000000000000000006 /* HealthTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000000000000000000006 /* HealthTheme.swift */; };
+		A30000000000000000000007 /* HealthView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000000000000000000007 /* HealthView.swift */; };
+		A30000000000000000000008 /* HealthSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000000000000000000008 /* HealthSheets.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -74,6 +82,14 @@
 		B20000000000000000000007 /* PlannerShared.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = PlannerShared.xcconfig; sourceTree = SOURCE_ROOT; };
 		B20000000000000000000008 /* PlannerWidget.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = PlannerWidget.xcconfig; sourceTree = SOURCE_ROOT; };
 		B20000000000000000000009 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		B30000000000000000000001 /* HealthModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthModels.swift; sourceTree = "<group>"; };
+		B30000000000000000000002 /* HealthStorage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthStorage.swift; sourceTree = "<group>"; };
+		B30000000000000000000003 /* HealthKitStepsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthKitStepsService.swift; sourceTree = "<group>"; };
+		B30000000000000000000004 /* MealAIService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealAIService.swift; sourceTree = "<group>"; };
+		B30000000000000000000005 /* HealthStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthStore.swift; sourceTree = "<group>"; };
+		B30000000000000000000006 /* HealthTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthTheme.swift; sourceTree = "<group>"; };
+		B30000000000000000000007 /* HealthView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthView.swift; sourceTree = "<group>"; };
+		B30000000000000000000008 /* HealthSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthSheets.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -112,6 +128,7 @@
 		C00000000000000000000002 /* Planner */ = {
 			isa = PBXGroup;
 			children = (
+				C30000000000000000000001 /* Health */,
 				B00000000000000000000001 /* PlannerApp.swift */,
 				B00000000000000000000002 /* PlannerController.swift */,
 				B00000000000000000000003 /* PlannerFiles.swift */,
@@ -120,6 +137,21 @@
 				B00000000000000000000009 /* Info.plist */,
 			);
 			path = Planner;
+			sourceTree = "<group>";
+		};
+		C30000000000000000000001 /* Health */ = {
+			isa = PBXGroup;
+			children = (
+				B30000000000000000000001 /* HealthModels.swift */,
+				B30000000000000000000002 /* HealthStorage.swift */,
+				B30000000000000000000003 /* HealthKitStepsService.swift */,
+				B30000000000000000000004 /* MealAIService.swift */,
+				B30000000000000000000005 /* HealthStore.swift */,
+				B30000000000000000000006 /* HealthTheme.swift */,
+				B30000000000000000000007 /* HealthView.swift */,
+				B30000000000000000000008 /* HealthSheets.swift */,
+			);
+			path = Health;
 			sourceTree = "<group>";
 		};
 		C00000000000000000000003 /* Products */ = {
@@ -206,7 +238,7 @@
 				TargetAttributes = {
 					D00000000000000000000001 = {
 						ProvisioningStyle = Automatic;
-						SystemCapabilities = {com.apple.ApplicationGroups.iOS = {enabled = 1; }; };
+						SystemCapabilities = {com.apple.ApplicationGroups.iOS = {enabled = 1; }; com.apple.HealthKit = {enabled = 1; }; };
 					};
 					D20000000000000000000001 = {
 						ProvisioningStyle = Automatic;
@@ -265,6 +297,14 @@
 				A00000000000000000000002 /* PlannerController.swift in Sources */,
 				A00000000000000000000003 /* PlannerFiles.swift in Sources */,
 				A20000000000000000000001 /* PlannerWidgetData.swift in App Sources */,
+				A30000000000000000000001 /* HealthModels.swift in Sources */,
+				A30000000000000000000002 /* HealthStorage.swift in Sources */,
+				A30000000000000000000003 /* HealthKitStepsService.swift in Sources */,
+				A30000000000000000000004 /* MealAIService.swift in Sources */,
+				A30000000000000000000005 /* HealthStore.swift in Sources */,
+				A30000000000000000000006 /* HealthTheme.swift in Sources */,
+				A30000000000000000000007 /* HealthView.swift in Sources */,
+				A30000000000000000000008 /* HealthSheets.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

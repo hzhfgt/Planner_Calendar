@@ -3,6 +3,9 @@
 <plist version="1.0">
 <dict>
     <key>PlannerAppGroup</key><string>$(PLANNER_APP_GROUP)</string>
+    <key>NSHealthShareUsageDescription</key><string>用于读取「健康」中的每日步数，以估算步数消耗并计算当日剩余卡路里。</string>
+    <key>NSCameraUsageDescription</key><string>用于拍摄餐食照片，调用 AI 估算该餐卡路里。</string>
+    <key>NSPhotoLibraryUsageDescription</key><string>用于从相册选择餐食照片，调用 AI 估算该餐卡路里。</string>
     <key>CFBundleURLTypes</key>
     <array><dict>
         <key>CFBundleURLName</key><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>

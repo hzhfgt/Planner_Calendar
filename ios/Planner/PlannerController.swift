@@ -30,7 +30,7 @@ final class PlannerController: UIViewController, WKNavigationDelegate, WKUIDeleg
                                                name: UIApplication.willResignActiveNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(refreshWidgets),
                                                name: UIApplication.didEnterBackgroundNotification, object: nil)
-        view.backgroundColor = UIColor(red: 244/255, green: 245/255, blue: 242/255, alpha: 1)
+        view.backgroundColor = UIColor(red: 246/255, green: 246/255, blue: 244/255, alpha: 1)
         let config = WKWebViewConfiguration()
         config.defaultWebpagePreferences.preferredContentMode = .mobile
         config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: bridge)

@@ -351,41 +351,54 @@ private enum SmokeTest {
         try await waitFor("$('#overviewToday .period-mit-btn')?.textContent === '一览直接编辑的今日目标' && $('.dp.today .mit')?.textContent === '一览直接编辑的今日目标'")
         let overviewEditedDay = try PlannerWidgetStore.read(from: widgetDirectory).summary(at: Date())
         precondition(overviewEditedDay.today == "一览直接编辑的今日目标", "Editing today's goal in 目标一览 syncs to widget")
-        // Req 3: Weeks section switches horizontally without nested vertical scroll.
+        // Req 3: Weeks section switches horizontally with a fixed, stable height and zero layout shift.
         _ = try await web.callAsyncJavaScript("""
         const weeks = $('#weeks');
         if (getComputedStyle(weeks).flexDirection !== 'row') throw Error('Weeks must lay out horizontally on mobile');
         if (weeks.scrollHeight > weeks.clientHeight + 2) throw Error('Weeks must not have nested vertical scroll');
+        const initialWeekH = weeks.getBoundingClientRect().height;
+        const initialHalfTop = $('.half-goals-box').getBoundingClientRect().top;
         const curKey = state.selWeek;
         const prevBtn = document.querySelector('#wk-' + curKey + ' .wk-step[data-dir="-1"]');
         const nextBtn = document.querySelector('#wk-' + curKey + ' .wk-step[data-dir="1"]');
         if (prevBtn && !prevBtn.disabled) {
             prevBtn.click();
-            await new Promise(r => setTimeout(r, 30));
+            await new Promise(r => setTimeout(r, 80));
             if (state.selWeek === curKey) throw Error('Prev week button must switch week');
             const past = document.getElementById('wk-' + state.selWeek);
             if (!past.classList.contains('active-week')) throw Error('Switched past week must be active');
             if (past.querySelector('.wk-detail') && getComputedStyle(past.querySelector('.wk-detail')).display === 'none') {
                 throw Error('Past week details must be visible on mobile swipe card');
             }
+            if (Math.abs(weeks.getBoundingClientRect().height - initialWeekH) > 0.5) throw Error('Week height shifted on past week');
+            if (Math.abs($('.half-goals-box').getBoundingClientRect().top - initialHalfTop) > 0.5) throw Error('Layout below weeks shifted on past week');
+            document.querySelector('#wk-' + state.selWeek + ' .wk-step[data-dir="1"]').click();
+            await new Promise(r => setTimeout(r, 80));
         }
         if (nextBtn && !nextBtn.disabled) {
-            document.querySelector('#wk-' + state.selWeek + ' .wk-step[data-dir="1"]').click();
-            await new Promise(r => setTimeout(r, 30));
+            document.querySelector('#wk-' + curKey + ' .wk-step[data-dir="1"]').click();
+            await new Promise(r => setTimeout(r, 80));
+            if (Math.abs(weeks.getBoundingClientRect().height - initialWeekH) > 0.5) throw Error('Week height shifted on future week');
+            if (Math.abs($('.half-goals-box').getBoundingClientRect().top - initialHalfTop) > 0.5) throw Error('Layout below weeks shifted on future week');
+            document.querySelector('#wk-' + state.selWeek + ' .wk-step[data-dir="-1"]').click();
+            await new Promise(r => setTimeout(r, 80));
         }
         return true;
         """, arguments: [:], in: nil, contentWorld: .page)
         try await waitFor("state.followNow && $('#weeks').scrollHeight <= $('#weeks').clientHeight + 2")
-        // Req 1: Todo hub switches horizontally between Today / Week / Long with direct add and no vertical overflow.
+        // Req 1: Todo hub switches horizontally between Today / Week / Long with fixed height and zero layout shift.
         _ = try await web.callAsyncJavaScript("""
-        const pages = $('#todoPages');
+        const hub = $('#todoHub'), pages = $('#todoPages'), weeks = $('#weeks');
         if (getComputedStyle(pages).display !== 'flex') throw Error('Todo pages must be a horizontal pager on mobile');
-        $('#tabTodoWeek').click();
-        if ($('#tabTodoWeek').getAttribute('aria-selected') !== 'true') throw Error('Week todo tab must select');
-        $('#tabTodoLong').click();
-        if ($('#tabTodoLong').getAttribute('aria-selected') !== 'true') throw Error('Long todo tab must select');
-        $('#tabTodoToday').click();
-        if ($('#tabTodoToday').getAttribute('aria-selected') !== 'true') throw Error('Today todo tab must select');
+        const initialHubH = hub.getBoundingClientRect().height;
+        const initialWeeksTop = weeks.getBoundingClientRect().top;
+        for (const id of ['tabTodoWeek', 'tabTodoLong', 'tabTodoToday']) {
+            $('#' + id).click();
+            if ($('#' + id).getAttribute('aria-selected') !== 'true') throw Error(id + ' must select');
+            await new Promise(r => setTimeout(r, 80));
+            if (Math.abs(hub.getBoundingClientRect().height - initialHubH) > 0.5) throw Error('Todo hub height shifted on ' + id);
+            if (Math.abs(weeks.getBoundingClientRect().top - initialWeeksTop) > 0.5) throw Error('Weeks shifted on ' + id);
+        }
         return true;
         """, arguments: [:], in: nil, contentWorld: .page)
         try await waitFor("$('#todoPages').scrollHeight <= $('#todoPages').clientHeight + 2")

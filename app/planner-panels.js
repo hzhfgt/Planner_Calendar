@@ -5,7 +5,8 @@ function setupGoalOverview() {
   const track = box.querySelector('.goal-pages');
   const tabsWrap = box.querySelector('.period-tabs');
   const tabs = [...tabsWrap.querySelectorAll('button')];
-  let selected = 0;
+  let selected = 0, programmaticTarget = null, programmaticTimer = null;
+
   function select(index) {
     selected = index;
     tabsWrap.style.setProperty('--page', index);
@@ -19,10 +20,27 @@ function setupGoalOverview() {
       document.activeElement.blur();
     }
   }
+  function clearProgrammatic() {
+    programmaticTarget = null;
+    clearTimeout(programmaticTimer);
+    programmaticTimer = null;
+  }
   function navigate(index) {
     select(index);
-    track.scrollTo({ left: index * track.clientWidth,
-      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    const width = track.clientWidth;
+    if (!width) return;
+    const targetLeft = index * width;
+    if (Math.abs(track.scrollLeft - targetLeft) <= 1) { clearProgrammatic(); return; }
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) {
+      clearProgrammatic();
+      track.scrollLeft = targetLeft;
+    } else {
+      programmaticTarget = index;
+      clearTimeout(programmaticTimer);
+      programmaticTimer = setTimeout(clearProgrammatic, 500);
+      track.scrollTo({ left: targetLeft, behavior: 'smooth' });
+    }
   }
   tabs.forEach((tab, i) => {
     tab.addEventListener('click', () => navigate(i));
@@ -32,12 +50,37 @@ function setupGoalOverview() {
       event.preventDefault(); tabs[dest].focus({ preventScroll: true }); navigate(dest);
     });
   });
+  track.addEventListener('pointerdown', clearProgrammatic, { passive: true });
+  track.addEventListener('touchstart', clearProgrammatic, { passive: true });
+  track.addEventListener('wheel', clearProgrammatic, { passive: true });
   track.addEventListener('scroll', () => {
-    if (!track.clientWidth) return;
-    const index = Math.max(0, Math.min(2, Math.round(track.scrollLeft / track.clientWidth)));
+    const width = track.clientWidth;
+    if (!width) return;
+    if (programmaticTarget !== null) {
+      if (Math.abs(track.scrollLeft - programmaticTarget * width) <= 2) clearProgrammatic();
+      return;
+    }
+    const index = Math.max(0, Math.min(2, Math.round(track.scrollLeft / width)));
     if (index !== selected) select(index);
   }, { passive: true });
-  new ResizeObserver(() => { track.scrollLeft = selected * track.clientWidth; }).observe(track);
+  track.addEventListener('scrollend', () => {
+    const width = track.clientWidth;
+    if (!width) { clearProgrammatic(); return; }
+    if (programmaticTarget !== null) {
+      if (Math.abs(track.scrollLeft - programmaticTarget * width) <= 2) clearProgrammatic();
+      return;
+    }
+    const index = Math.max(0, Math.min(2, Math.round(track.scrollLeft / width)));
+    if (index !== selected) select(index);
+  });
+  let lastWidth = track.clientWidth;
+  new ResizeObserver(() => {
+    if (track.clientWidth && track.clientWidth !== lastWidth) {
+      lastWidth = track.clientWidth;
+      clearProgrammatic();
+      track.scrollLeft = selected * track.clientWidth;
+    }
+  }).observe(track);
 
   $('#overviewToday').addEventListener('click', async event => {
     const button = event.target.closest('.period-mit-btn');
@@ -55,7 +98,7 @@ function setupGoalOverview() {
   function listPage(label, items, empty) {
     const rows = items.slice(0, 3).map(item => `<li class="${item.done ? 'done' : ''}" aria-label="${item.done ? '已完成' : '未完成'}：${esc(item.text)}" title="${esc(item.text)}">${esc(item.text)}</li>`).join('');
     return `<div class="period-label">${label}</div>` + (rows ?
-      `<ul class="period-list">${rows}</ul><div class="period-foot">已完成 ${items.filter(item => item.done).length}/${items.length}${items.length > 3 ? ' · 另有 ' + (items.length - 3) + ' 项' : ''}</div>` :
+      `<ul class="period-list">${rows}</ul><div class="period-foot">${items.filter(item => item.done).length}/${items.length}${items.length > 3 ? ' · 另有 ' + (items.length - 3) + ' 项' : ''}</div>` :
       `<p class="period-empty">${empty}</p>`);
   }
   return function render(now) {
@@ -64,9 +107,8 @@ function setupGoalOverview() {
     $('#overviewToday').innerHTML =
       `<div class="period-head">` +
         `<div class="period-label">${now.getMonth() + 1}月${now.getDate()}日 · 周${DOW[(now.getDay() + 6) % 7]}</div>` +
-        `<span class="period-edit-hint" aria-hidden="true">轻点编辑</span>` +
       `</div>` +
-      `<button type="button" class="period-mit-btn${today ? '' : ' is-empty'}" data-date="${todayKey}" ${focusAttr('overview-mit:' + todayKey)} aria-label="编辑今日目标" title="${today ? esc(today) : '点击填写今日目标'}">${today ? esc(today) : '＋ 点击填写今日目标'}</button>`;
+      `<button type="button" class="period-mit-btn${today ? '' : ' is-empty'}" data-date="${todayKey}" ${focusAttr('overview-mit:' + todayKey)} aria-label="编辑今日目标" title="${today ? esc(today) : '点击填写今日目标'}">${today ? esc(today) : '＋ 填写今日目标'}</button>`;
     const mon = mondayOf(now), sun = addDays(mon, 6);
     $('#overviewWeek').innerHTML = listPage(`第 ${isoWeek(now).week} 周 · ${mon.getMonth() + 1}/${mon.getDate()}–${sun.getMonth() + 1}/${sun.getDate()}`,
       weekGoals(weekKeyOf(now)), '本周暂无目标');
@@ -83,30 +125,21 @@ function setupTodoHub() {
   const tabs = [...tabsWrap.querySelectorAll('button')];
   const pages = [...track.children];
   const mq = matchMedia('(max-width: 900px)');
-  let selected = 0, settleTimer = null;
+  let selected = 0, programmaticTarget = null, programmaticTimer = null;
 
-  function syncHeight() {
-    if (!mq.matches) {
-      track.style.removeProperty('--todo-h');
-      pages.forEach(page => page.removeAttribute('aria-hidden'));
-      return;
-    }
-    pages.forEach((page, i) => page.setAttribute('aria-hidden', String(i !== selected)));
-    const h = Math.ceil(pages[selected].getBoundingClientRect().height);
-    if (h > 0) track.style.setProperty('--todo-h', Math.max(112, h) + 'px');
+  function clearProgrammatic() {
+    programmaticTarget = null;
+    clearTimeout(programmaticTimer);
+    programmaticTimer = null;
   }
 
-  function updateTabs(index) {
+  function applySelection(index, blurOther = true) {
     selected = index;
     tabsWrap.style.setProperty('--page', index);
     tabs.forEach((tab, i) => {
       tab.setAttribute('aria-selected', String(i === index));
       tab.tabIndex = i === index ? 0 : -1;
     });
-  }
-
-  function applySelection(index, blurOther = true) {
-    updateTabs(index);
     if (mq.matches) {
       pages.forEach((page, i) => page.setAttribute('aria-hidden', String(i !== index)));
       if (blurOther && document.activeElement && track.contains(document.activeElement) &&
@@ -119,13 +152,21 @@ function setupTodoHub() {
   }
 
   function show(index, smooth = true) {
-    applySelection(index);
+    applySelection(index, true);
     if (!mq.matches) return;
-    syncHeight();
-    track.scrollTo({
-      left: index * track.clientWidth,
-      behavior: smooth && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto',
-    });
+    const width = track.clientWidth;
+    if (!width) return;
+    const targetLeft = index * width;
+    if (Math.abs(track.scrollLeft - targetLeft) <= 1) { clearProgrammatic(); return; }
+    if (smooth && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      programmaticTarget = index;
+      clearTimeout(programmaticTimer);
+      programmaticTimer = setTimeout(clearProgrammatic, 500);
+      track.scrollTo({ left: targetLeft, behavior: 'smooth' });
+    } else {
+      clearProgrammatic();
+      track.scrollLeft = targetLeft;
+    }
   }
 
   function showForElement(element, smooth = false) {
@@ -144,53 +185,54 @@ function setupTodoHub() {
     });
   });
 
-  function onScrollSettled() {
-    if (!mq.matches || !track.clientWidth) return;
-    const index = Math.max(0, Math.min(pages.length - 1, Math.round(track.scrollLeft / track.clientWidth)));
-    applySelection(index);
-    syncHeight();
-  }
-
+  track.addEventListener('pointerdown', clearProgrammatic, { passive: true });
+  track.addEventListener('touchstart', clearProgrammatic, { passive: true });
+  track.addEventListener('wheel', clearProgrammatic, { passive: true });
   track.addEventListener('scroll', () => {
-    if (!mq.matches || !track.clientWidth) return;
-    const index = Math.max(0, Math.min(pages.length - 1, Math.round(track.scrollLeft / track.clientWidth)));
-    if (index !== selected) updateTabs(index);
-    clearTimeout(settleTimer);
-    settleTimer = setTimeout(onScrollSettled, 120);
+    const width = track.clientWidth;
+    if (!mq.matches || !width) return;
+    if (programmaticTarget !== null) {
+      if (Math.abs(track.scrollLeft - programmaticTarget * width) <= 2) clearProgrammatic();
+      return;
+    }
+    const index = Math.max(0, Math.min(pages.length - 1, Math.round(track.scrollLeft / width)));
+    if (index !== selected) applySelection(index, true);
   }, { passive: true });
+
   track.addEventListener('scrollend', () => {
-    clearTimeout(settleTimer);
-    onScrollSettled();
+    const width = track.clientWidth;
+    if (!mq.matches || !width) { clearProgrammatic(); return; }
+    if (programmaticTarget !== null) {
+      if (Math.abs(track.scrollLeft - programmaticTarget * width) <= 2) clearProgrammatic();
+      return;
+    }
+    const index = Math.max(0, Math.min(pages.length - 1, Math.round(track.scrollLeft / width)));
+    if (index !== selected) applySelection(index, true);
   });
 
   let lastTrackWidth = track.clientWidth;
   new ResizeObserver(() => {
-    if (!mq.matches) { lastTrackWidth = 0; syncHeight(); return; }
+    if (!mq.matches) { lastTrackWidth = 0; clearProgrammatic(); return; }
     if (track.clientWidth && track.clientWidth !== lastTrackWidth) {
       lastTrackWidth = track.clientWidth;
+      clearProgrammatic();
       track.scrollLeft = selected * track.clientWidth;
     }
-    syncHeight();
   }).observe(track);
-  const pageObserver = new ResizeObserver(() => {
-    if (mq.matches) syncHeight();
-  });
-  pages.forEach(page => pageObserver.observe(page));
-  hub.querySelector('.repeat-settings')?.addEventListener('toggle', () => {
-    if (mq.matches) syncHeight();
-  });
+
   mq.addEventListener('change', () => {
+    clearProgrammatic();
     if (mq.matches) {
       lastTrackWidth = track.clientWidth;
       applySelection(selected, false);
       track.scrollLeft = selected * track.clientWidth;
+    } else {
+      applySelection(selected, false);
     }
-    syncHeight();
   });
 
   applySelection(0, false);
-  syncHeight();
-  return { show, showForElement, syncHeight, get selected() { return selected; } };
+  return { show, showForElement, get selected() { return selected; } };
 }
 
 function setupRecurrenceEditor() {

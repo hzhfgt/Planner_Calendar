@@ -28,6 +28,13 @@
 		A30000000000000000000006 /* HealthTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000000000000000000006 /* HealthTheme.swift */; };
 		A30000000000000000000007 /* HealthView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000000000000000000007 /* HealthView.swift */; };
 		A30000000000000000000008 /* HealthSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000000000000000000008 /* HealthSheets.swift */; };
+		A40000000000000000000001 /* PlannerModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = B40000000000000000000001 /* PlannerModels.swift */; };
+		A40000000000000000000002 /* PlannerStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B40000000000000000000002 /* PlannerStore.swift */; };
+		A40000000000000000000003 /* PlannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B40000000000000000000003 /* PlannerView.swift */; };
+		A40000000000000000000004 /* TodayPlannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B40000000000000000000004 /* TodayPlannerView.swift */; };
+		A40000000000000000000005 /* WeekPlannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B40000000000000000000005 /* WeekPlannerView.swift */; };
+		A40000000000000000000006 /* HalfYearPlannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B40000000000000000000006 /* HalfYearPlannerView.swift */; };
+		A40000000000000000000007 /* PlannerSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = B40000000000000000000007 /* PlannerSheets.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -90,6 +97,13 @@
 		B30000000000000000000006 /* HealthTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthTheme.swift; sourceTree = "<group>"; };
 		B30000000000000000000007 /* HealthView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthView.swift; sourceTree = "<group>"; };
 		B30000000000000000000008 /* HealthSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthSheets.swift; sourceTree = "<group>"; };
+		B40000000000000000000001 /* PlannerModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlannerModels.swift; sourceTree = "<group>"; };
+		B40000000000000000000002 /* PlannerStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlannerStore.swift; sourceTree = "<group>"; };
+		B40000000000000000000003 /* PlannerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlannerView.swift; sourceTree = "<group>"; };
+		B40000000000000000000004 /* TodayPlannerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayPlannerView.swift; sourceTree = "<group>"; };
+		B40000000000000000000005 /* WeekPlannerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeekPlannerView.swift; sourceTree = "<group>"; };
+		B40000000000000000000006 /* HalfYearPlannerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HalfYearPlannerView.swift; sourceTree = "<group>"; };
+		B40000000000000000000007 /* PlannerSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlannerSheets.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -128,6 +142,7 @@
 		C00000000000000000000002 /* Planner */ = {
 			isa = PBXGroup;
 			children = (
+				C40000000000000000000001 /* PlannerUI */,
 				C30000000000000000000001 /* Health */,
 				B00000000000000000000001 /* PlannerApp.swift */,
 				B00000000000000000000002 /* PlannerController.swift */,
@@ -137,6 +152,20 @@
 				B00000000000000000000009 /* Info.plist */,
 			);
 			path = Planner;
+			sourceTree = "<group>";
+		};
+		C40000000000000000000001 /* PlannerUI */ = {
+			isa = PBXGroup;
+			children = (
+				B40000000000000000000001 /* PlannerModels.swift */,
+				B40000000000000000000002 /* PlannerStore.swift */,
+				B40000000000000000000003 /* PlannerView.swift */,
+				B40000000000000000000004 /* TodayPlannerView.swift */,
+				B40000000000000000000005 /* WeekPlannerView.swift */,
+				B40000000000000000000006 /* HalfYearPlannerView.swift */,
+				B40000000000000000000007 /* PlannerSheets.swift */,
+			);
+			path = PlannerUI;
 			sourceTree = "<group>";
 		};
 		C30000000000000000000001 /* Health */ = {
@@ -305,6 +334,13 @@
 				A30000000000000000000006 /* HealthTheme.swift in Sources */,
 				A30000000000000000000007 /* HealthView.swift in Sources */,
 				A30000000000000000000008 /* HealthSheets.swift in Sources */,
+				A40000000000000000000001 /* PlannerModels.swift in Sources */,
+				A40000000000000000000002 /* PlannerStore.swift in Sources */,
+				A40000000000000000000003 /* PlannerView.swift in Sources */,
+				A40000000000000000000004 /* TodayPlannerView.swift in Sources */,
+				A40000000000000000000005 /* WeekPlannerView.swift in Sources */,
+				A40000000000000000000006 /* HalfYearPlannerView.swift in Sources */,
+				A40000000000000000000007 /* PlannerSheets.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

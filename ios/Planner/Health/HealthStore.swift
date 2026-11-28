@@ -19,7 +19,8 @@ final class HealthStore: ObservableObject {
 
     private let files: HealthFiles
     private let stepsService: HealthKitStepsService
-    private var loaded = false
+    private var hasLoadedFromDisk = false
+    private var loadTask: Task<Void, Never>?
     private var toastTask: Task<Void, Never>?
 
     init(files: HealthFiles = HealthFiles(), stepsService: HealthKitStepsService = HealthKitStepsService()) {
@@ -75,33 +76,48 @@ final class HealthStore: ObservableObject {
     }
 
     func loadIfNeeded() async {
-        guard !loaded else {
+        if hasLoadedFromDisk {
             await syncSteps(requestPermission: false)
             return
         }
-        loaded = true
-        apiKey = HealthKeychain.readAPIKey()
-        do {
-            var disk = try await files.read()
-            // Any meal interrupted mid-request when app was terminated should show retryable failed state.
-            var modified = false
-            for idx in disk.meals.indices where disk.meals[idx].status == .analyzing {
-                disk.meals[idx].status = .failed
-                disk.meals[idx].errorMessage = "上次识别未完成，点此重试。"
-                modified = true
-            }
-            data = disk
-            stepsByDay = disk.cachedSteps
-            if modified {
-                try? await files.write(disk)
-            }
-        } catch {
-            bannerError = error.localizedDescription
+        if let existing = loadTask {
+            await existing.value
+            return
         }
-        await syncSteps(requestPermission: true)
+        let task = Task { [weak self] in
+            guard let self else { return }
+            self.apiKey = HealthKeychain.readAPIKey()
+            do {
+                var disk = try await self.files.read()
+                // Any meal interrupted mid-request when app was terminated should show retryable failed state.
+                var modified = false
+                for idx in disk.meals.indices where disk.meals[idx].status == .analyzing {
+                    disk.meals[idx].status = .failed
+                    disk.meals[idx].errorMessage = "上次识别未完成，点此重试。"
+                    modified = true
+                }
+                self.data = disk
+                self.stepsByDay = disk.cachedSteps
+                self.hasLoadedFromDisk = true
+                if modified {
+                    try? await self.files.write(disk)
+                }
+            } catch {
+                self.bannerError = error.localizedDescription
+            }
+        }
+        loadTask = task
+        await task.value
+        loadTask = nil
+        if hasLoadedFromDisk {
+            await syncSteps(requestPermission: true)
+        }
     }
 
     func handleForegroundRefresh() async {
+        // Never sync/persist steps before disk data has been loaded (TabView registers
+        // didBecomeActive before the Health tab's .task runs on cold launch).
+        guard hasLoadedFromDisk else { return }
         let nowKey = todayKey
         if selectedDateKey > nowKey {
             selectedDateKey = nowKey
@@ -126,6 +142,7 @@ final class HealthStore: ObservableObject {
     }
 
     func syncSteps(requestPermission: Bool) async {
+        guard hasLoadedFromDisk else { return }
         guard stepsService.isAvailable else {
             healthKitState = .unavailable
             return
@@ -158,7 +175,7 @@ final class HealthStore: ObservableObject {
     }
 
     private func refreshStepsForSelectedDay() async {
-        guard stepsService.isAvailable else { return }
+        guard hasLoadedFromDisk, stepsService.isAvailable else { return }
         do {
             let steps = try await stepsService.fetchSteps(forDayKey: selectedDateKey)
             stepsByDay[selectedDateKey] = steps
@@ -386,6 +403,7 @@ final class HealthStore: ObservableObject {
 
     func importBackupData(_ rawData: Data) async throws {
         let candidate = try await files.decodeBackup(rawData)
+        hasLoadedFromDisk = true
         if await persist(candidate) {
             stepsByDay = candidate.cachedSteps
             showToast("已导入健康数据")
@@ -397,6 +415,7 @@ final class HealthStore: ObservableObject {
 
     @discardableResult
     private func persist(_ candidate: HealthData, silent: Bool = false) async -> Bool {
+        guard hasLoadedFromDisk else { return false }
         do {
             let clean = try candidate.validated()
             try await files.write(clean)

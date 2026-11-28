@@ -52,12 +52,12 @@ private enum WidgetDataTests {
             "2027-W01": [.init(id: "future", text: "Future", done: false)]
         ]
         let todoSummary = todoData.summary(at: date("2026-12-31T23:59:59Z"), timeZone: utc)
-        check(todoSummary.todos.map(\.id) == ["new", "checked", "earlier", "carry"], "todo order matches app, no completion sorting")
+        check(todoSummary.todos.map(\.id) == ["new", "checked", "earlier"], "todo order matches app without rolling prior weeks forward")
         check(todoSummary.todos[1].done, "todo completion preserved")
-        check(todoData.summary(at: date("2027-01-04T00:00:00Z"), timeZone: utc).todos.map(\.id) == ["future", "carry", "new", "earlier"],
-              "Monday rollover without launching app matches JS sorted-week append order")
+        check(todoData.summary(at: date("2027-01-04T00:00:00Z"), timeZone: utc).todos.map(\.id) == ["future"],
+              "Monday refreshes weekly todos cleanly without carrying past unfinished items")
         check(todoData.summary(at: date("2027-01-04T01:00:00Z"), timeZone: la).todos.map(\.id) == todoSummary.todos.map(\.id),
-              "todo rollover uses device timezone")
+              "weekly refresh uses device timezone")
         let end = data.summary(at: date("2026-12-31T23:59:59Z"), timeZone: utc)
         check(end.today == "Year end", "daily goal")
         check(end.week.map(\.id) == ["a", "b"] && end.week[0].done, "week order and completion preserved")
@@ -135,7 +135,7 @@ private enum WidgetDataTests {
         check(try PlannerWidgetStore.read(from: shared).todosWeek == todoData.todosWeek, "todo additions published in app order")
         todoData.todosWeek["2026-W53"]!.swapAt(0, 2)
         try await files.write(String(decoding: encoder.encode(todoData), as: UTF8.self))
-        check(try PlannerWidgetStore.read(from: shared).summary(at: date("2026-12-31T23:59:59Z"), timeZone: utc).todos.map(\.id) == ["earlier", "checked", "new", "carry"],
+        check(try PlannerWidgetStore.read(from: shared).summary(at: date("2026-12-31T23:59:59Z"), timeZone: utc).todos.map(\.id) == ["earlier", "checked", "new"],
               "manual todo reorder reaches the shared snapshot")
         try await files.write(replacement)
         check(try PlannerWidgetStore.read(from: shared).todosWeek.isEmpty, "clearing todos removes stale widget content")

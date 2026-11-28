@@ -9,7 +9,7 @@ private enum AppTab: Hashable {
 @main
 struct PlannerApp: App {
     @State private var selectedTab: AppTab = .planner
-    @State private var weekTodoRequest: UUID?
+    @StateObject private var plannerStore = PlannerStore()
     @StateObject private var healthStore = HealthStore()
 
     init() {
@@ -24,8 +24,7 @@ struct PlannerApp: App {
     var body: some Scene {
         WindowGroup {
             TabView(selection: $selectedTab) {
-                PlannerView(weekTodoRequest: weekTodoRequest)
-                    .background(HealthTheme.bg.ignoresSafeArea())
+                PlannerHomeView(store: plannerStore)
                     .tabItem {
                         Label("规划", systemImage: "calendar")
                     }
@@ -42,21 +41,9 @@ struct PlannerApp: App {
             .onOpenURL { url in
                 if url == PlannerLink.currentWeekTodos {
                     selectedTab = .planner
-                    weekTodoRequest = UUID()
+                    plannerStore.openCurrentWeekTodos()
                 }
             }
         }
-    }
-}
-
-private struct PlannerView: UIViewControllerRepresentable {
-    let weekTodoRequest: UUID?
-    func makeUIViewController(context: Context) -> PlannerController { PlannerController() }
-    func updateUIViewController(_ controller: PlannerController, context: Context) {
-        controller.openWeekTodos(for: weekTodoRequest)
-    }
-
-    static func dismantleUIViewController(_ controller: PlannerController, coordinator: ()) {
-        controller.disconnect()
     }
 }

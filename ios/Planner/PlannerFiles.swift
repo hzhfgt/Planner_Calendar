@@ -13,6 +13,7 @@ actor PlannerFiles {
     }
 
     private var plan: URL { directory.appendingPathComponent("planner-v1.json") }
+    private var backup: URL { directory.appendingPathComponent("planner-v1.backup.json") }
 
     func read() throws -> String? {
         let json: String?
@@ -24,6 +25,9 @@ actor PlannerFiles {
 
     func write(_ json: String) throws {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        if let existing = try? Data(contentsOf: plan), !existing.isEmpty {
+            try? existing.write(to: backup, options: .atomic)
+        }
         try Data(json.utf8).write(to: plan, options: .atomic)
         publishWidget(json)
     }

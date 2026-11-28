@@ -85,10 +85,8 @@ struct PlannerWidgetData: Codable, Equatable {
     }
 
     private func todos(for weekKey: String) -> [Task] {
-        // Match rolloverTodos in the app, even when it has not opened this week.
-        (todosWeek[weekKey] ?? []) + todosWeek.keys.sorted().filter { $0 < weekKey }.flatMap {
-            (todosWeek[$0] ?? []).filter { !$0.done }
-        }
+        // Weekly todos refresh each Monday instead of rolling unfinished items forward.
+        todosWeek[weekKey] ?? []
     }
 
     static func timelineDates(from now: Date, timeZone: TimeZone = .current) -> [Date] {

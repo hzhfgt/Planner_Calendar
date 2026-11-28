@@ -9,6 +9,7 @@ actor HealthFiles {
     }
 
     private var dataURL: URL { directory.appendingPathComponent("health-v1.json") }
+    private var backupURL: URL { directory.appendingPathComponent("health-v1.backup.json") }
     private var photosDirectory: URL { directory.appendingPathComponent("health-photos", isDirectory: true) }
 
     private static let encoder: JSONEncoder = {
@@ -37,6 +38,9 @@ actor HealthFiles {
     func write(_ data: HealthData) throws {
         let clean = try data.validated()
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        if let existing = try? Data(contentsOf: dataURL), !existing.isEmpty {
+            try? existing.write(to: backupURL, options: .atomic)
+        }
         let encoded = try Self.encoder.encode(clean)
         try encoded.write(to: dataURL, options: .atomic)
     }

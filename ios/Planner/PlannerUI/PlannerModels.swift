@@ -536,6 +536,13 @@ enum PlannerCalendar {
         return "\(m)月\(d)日 周\(weekdayChar(for: date, calendar: calendar))"
     }
 
+    static func relativeDayTag(forDayKey key: String, relativeTo todayKey: String, calendar: Calendar = gregorian()) -> String? {
+        if key == todayKey { return "今天" }
+        if addDays(-1, toDayKey: todayKey, calendar: calendar) == key { return "昨天" }
+        if addDays(-2, toDayKey: todayKey, calendar: calendar) == key { return "前天" }
+        return nil
+    }
+
     static func elapsedProgress(start: Date, end: Date, now: Date) -> (fraction: Double, percent: Int) {
         let total = end.timeIntervalSince(start)
         guard total > 0 else { return (0, 0) }
@@ -610,5 +617,82 @@ enum PlannerRecurrence {
             data.todosDay[key] = dayTodos
         }
         return changed
+    }
+
+    static func previewItemID(dayKey: String, ruleID: String) -> String {
+        "preview:\(dayKey):\(ruleID)"
+    }
+
+    static func ruleID(fromPreviewItemID id: String, dayKey: String) -> String? {
+        let prefix = "preview:\(dayKey):"
+        guard id.hasPrefix(prefix) else { return nil }
+        return String(id.dropFirst(prefix.count))
+    }
+
+    static func habitSnapshot(
+        in data: PlannerData,
+        forDayKey dayKey: String,
+        todayKey: String,
+        calendar: Calendar = PlannerCalendar.gregorian()
+    ) -> PlannerDailyHabitSnapshot {
+        if let recorded = data.todosDay[dayKey] {
+            return PlannerDailyHabitSnapshot(dayKey: dayKey, items: recorded.items, isRecorded: true)
+        }
+        guard dayKey <= todayKey,
+              let date = PlannerCalendar.date(fromDayKey: dayKey, calendar: calendar) else {
+            return PlannerDailyHabitSnapshot(dayKey: dayKey, items: [], isRecorded: false)
+        }
+        let previewItems = data.recurringTodos
+            .filter { isDue($0, on: date, dayKey: dayKey, calendar: calendar) }
+            .map { PlannerData.TaskItem(id: previewItemID(dayKey: dayKey, ruleID: $0.id), text: $0.text, done: false) }
+        return PlannerDailyHabitSnapshot(dayKey: dayKey, items: previewItems, isRecorded: false)
+    }
+
+    @discardableResult
+    static func toggleHabit(
+        in data: inout PlannerData,
+        id: String,
+        forDayKey dayKey: String,
+        todayKey: String,
+        calendar: Calendar = PlannerCalendar.gregorian()
+    ) -> Bool {
+        guard dayKey <= todayKey else { return false }
+        if var recorded = data.todosDay[dayKey] {
+            guard let idx = recorded.items.firstIndex(where: { $0.id == id }) else { return false }
+            recorded.items[idx].done.toggle()
+            data.todosDay[dayKey] = recorded
+            return true
+        }
+        guard let ruleId = ruleID(fromPreviewItemID: id, dayKey: dayKey),
+              let date = PlannerCalendar.date(fromDayKey: dayKey, calendar: calendar) else {
+            return false
+        }
+        issueDueHabits(into: &data, on: date, calendar: calendar)
+        guard var materialized = data.todosDay[dayKey],
+              let idx = materialized.issued.firstIndex(of: ruleId),
+              materialized.items.indices.contains(idx) else {
+            return false
+        }
+        materialized.items[idx].done.toggle()
+        data.todosDay[dayKey] = materialized
+        return true
+    }
+}
+
+struct PlannerDailyHabitSnapshot: Equatable {
+    let dayKey: String
+    let items: [PlannerData.TaskItem]
+    let isRecorded: Bool
+
+    var doneCount: Int { items.filter(\.done).count }
+    var totalCount: Int { items.count }
+    var isAllDone: Bool { totalCount > 0 && doneCount == totalCount }
+    var completionFraction: Double {
+        guard totalCount > 0 else { return 0 }
+        return Double(doneCount) / Double(totalCount)
+    }
+    var completionPercent: Int {
+        guard totalCount > 0 else { return 0 }
+        return Int((completionFraction * 100).rounded())
     }
 }

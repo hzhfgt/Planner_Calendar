@@ -72,8 +72,17 @@ final class PlannerStore: ObservableObject {
         PlannerCalendar.dayKey(from: now)
     }
 
+    var yesterdayKey: String {
+        PlannerCalendar.addDays(-1, toDayKey: todayKey) ?? todayKey
+    }
+
     var currentWeekKey: String {
         PlannerCalendar.weekKey(from: now)
+    }
+
+    var currentWeekInfo: PlannerWeekInfo {
+        PlannerCalendar.weekInfo(forKey: currentWeekKey)
+            ?? currentHalfYear.weeks().first!
     }
 
     var currentHalfYear: PlannerHalfYear {
@@ -166,6 +175,18 @@ final class PlannerStore: ObservableObject {
 
     var todayHabits: [PlannerData.TaskItem] {
         data.todosDay[todayKey]?.items ?? []
+    }
+
+    func habitSnapshot(forDayKey dayKey: String) -> PlannerDailyHabitSnapshot {
+        PlannerRecurrence.habitSnapshot(in: data, forDayKey: dayKey, todayKey: todayKey)
+    }
+
+    var yesterdayHabitSnapshot: PlannerDailyHabitSnapshot {
+        habitSnapshot(forDayKey: yesterdayKey)
+    }
+
+    var hasAnyPastHabitHistory: Bool {
+        data.todosDay.keys.contains { $0 < todayKey } || !data.recurringTodos.isEmpty
     }
 
     func habitFrequencyBadge(for item: PlannerData.TaskItem) -> String? {
@@ -482,16 +503,17 @@ final class PlannerStore: ObservableObject {
         }
     }
 
-    // MARK: - Daily Habits (今日例行)
+    // MARK: - Daily Habits (今日例行 & 往日记录)
 
     func toggleTodayHabit(id: String) {
+        toggleHabit(id: id, forDayKey: todayKey)
+    }
+
+    func toggleHabit(id: String, forDayKey dayKey: String) {
         lightHaptic()
-        let key = todayKey
+        let currentToday = todayKey
         mutate { draft in
-            guard var day = draft.todosDay[key],
-                  let idx = day.items.firstIndex(where: { $0.id == id }) else { return }
-            day.items[idx].done.toggle()
-            draft.todosDay[key] = day
+            PlannerRecurrence.toggleHabit(in: &draft, id: id, forDayKey: dayKey, todayKey: currentToday)
         }
     }
 

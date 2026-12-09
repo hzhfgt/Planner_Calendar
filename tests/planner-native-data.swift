@@ -96,6 +96,41 @@ private enum PlannerNativeDataTests {
         let issuedSecond = PlannerRecurrence.issueDueHabits(into: &decoded, on: nov27, calendar: cal)
         check(!issuedSecond && (decoded.todosDay["2026-11-27"]?.items.isEmpty ?? false), "receipt prevents re-issuing deleted habit on same day")
 
+        // 3.5. Past daily habit snapshots, relative labels & retroactive check-in (补签)
+        check(PlannerCalendar.relativeDayTag(forDayKey: "2026-11-29", relativeTo: "2026-11-29", calendar: cal) == "今天", "relative tag today")
+        check(PlannerCalendar.relativeDayTag(forDayKey: "2026-11-28", relativeTo: "2026-11-29", calendar: cal) == "昨天", "relative tag yesterday")
+        check(PlannerCalendar.relativeDayTag(forDayKey: "2026-11-27", relativeTo: "2026-11-29", calendar: cal) == "前天", "relative tag two days ago")
+        check(PlannerCalendar.relativeDayTag(forDayKey: "2026-11-26", relativeTo: "2026-11-29", calendar: cal) == nil, "relative tag older day is nil")
+
+        // Skipped recorded day does NOT resurrect removed items
+        let skippedSnap = PlannerRecurrence.habitSnapshot(in: decoded, forDayKey: "2026-11-27", todayKey: "2026-11-29", calendar: cal)
+        check(skippedSnap.isRecorded && skippedSnap.items.isEmpty, "skipped recorded past day stays empty")
+
+        // Unrecorded past day (Sat Nov 28: daily 喝药 + interval 洗头 since 11-10 + 18 = 11-28)
+        let unrecordedSnap = PlannerRecurrence.habitSnapshot(in: decoded, forDayKey: "2026-11-28", todayKey: "2026-11-29", calendar: cal)
+        check(!unrecordedSnap.isRecorded && unrecordedSnap.totalCount == 2 && unrecordedSnap.doneCount == 0, "unrecorded past day previews due habits")
+        check(unrecordedSnap.items.map(\.text) == ["喝药", "洗头"], "unrecorded past day lists expected due rules")
+
+        // Retroactive toggle materializes the day cleanly and marks only tapped item done
+        let firstPreviewId = unrecordedSnap.items[0].id
+        let toggledPreview = PlannerRecurrence.toggleHabit(in: &decoded, id: firstPreviewId, forDayKey: "2026-11-28", todayKey: "2026-11-29", calendar: cal)
+        check(toggledPreview, "retroactive toggle succeeds on unrecorded past day")
+        let afterRetroSnap = PlannerRecurrence.habitSnapshot(in: decoded, forDayKey: "2026-11-28", todayKey: "2026-11-29", calendar: cal)
+        check(afterRetroSnap.isRecorded && afterRetroSnap.doneCount == 1 && afterRetroSnap.totalCount == 2, "retroactive toggle persists recorded day with 1/2 done")
+        check(afterRetroSnap.items[0].text == "喝药" && afterRetroSnap.items[0].done && !afterRetroSnap.items[1].done, "exact tapped habit is marked done")
+
+        // Toggling recorded past day item again works directly
+        let toggledSecond = PlannerRecurrence.toggleHabit(in: &decoded, id: afterRetroSnap.items[1].id, forDayKey: "2026-11-28", todayKey: "2026-11-29", calendar: cal)
+        check(toggledSecond && PlannerRecurrence.habitSnapshot(in: decoded, forDayKey: "2026-11-28", todayKey: "2026-11-29", calendar: cal).isAllDone, "toggling second past habit reaches all done")
+
+        // Future day snapshot is empty and refuses toggle
+        let futureSnap = PlannerRecurrence.habitSnapshot(in: decoded, forDayKey: "2026-11-30", todayKey: "2026-11-29", calendar: cal)
+        check(!futureSnap.isRecorded && futureSnap.items.isEmpty, "future day habit snapshot is empty")
+        let futureToggle = PlannerRecurrence.toggleHabit(in: &decoded, id: PlannerRecurrence.previewItemID(dayKey: "2026-11-30", ruleID: "r-daily"), forDayKey: "2026-11-30", todayKey: "2026-11-29", calendar: cal)
+        check(!futureToggle, "future day toggle is rejected")
+
+        decoded = try decoded.validated(calendar: cal)
+
         // 4. Persistence & Widget projection round-trip (weekly todos do NOT roll over!)
         let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("planner-native-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: scratch) }

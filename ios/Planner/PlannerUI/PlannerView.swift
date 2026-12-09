@@ -9,6 +9,11 @@ struct DayMITEditRequest: Identifiable, Equatable {
     var id: String { dayKey }
 }
 
+struct HabitHistoryRequest: Identifiable, Equatable {
+    let dayKey: String
+    var id: String { dayKey }
+}
+
 struct AssignGoalToDayRequest: Identifiable, Equatable {
     let goalId: String
     let goalText: String
@@ -85,6 +90,7 @@ struct PlannerHomeView: View {
     @State private var textEditTarget: TextItemEditTarget?
     @State private var reorderTarget: ReorderListTarget?
     @State private var showHabitsManager = false
+    @State private var habitHistoryRequest: HabitHistoryRequest?
     @State private var showPreviousWeekTodos = false
 
     @State private var exportDocument: PlannerJSONDocument?
@@ -118,8 +124,14 @@ struct PlannerHomeView: View {
                             onEditTodayMIT: {
                                 mitEditRequest = DayMITEditRequest(dayKey: store.todayKey, weekKey: store.currentWeekKey)
                             },
+                            onEditWeekGoal: { goal, weekKey in
+                                textEditTarget = .weekGoal(id: goal.id, weekKey: weekKey, text: goal.text)
+                            },
                             onManageHabits: {
                                 showHabitsManager = true
+                            },
+                            onOpenHabitHistory: { dayKey in
+                                habitHistoryRequest = HabitHistoryRequest(dayKey: dayKey)
                             },
                             onOpenPreviousWeekTodos: {
                                 showPreviousWeekTodos = true
@@ -136,6 +148,9 @@ struct PlannerHomeView: View {
                             store: store,
                             onEditDayMIT: { dayKey, weekKey in
                                 mitEditRequest = DayMITEditRequest(dayKey: dayKey, weekKey: weekKey)
+                            },
+                            onOpenHabitHistory: { dayKey in
+                                habitHistoryRequest = HabitHistoryRequest(dayKey: dayKey)
                             },
                             onAssignGoalToDay: { goal, weekKey in
                                 assignGoalRequest = AssignGoalToDayRequest(goalId: goal.id, goalText: goal.text, weekKey: weekKey)
@@ -209,6 +224,9 @@ struct PlannerHomeView: View {
         }
         .sheet(isPresented: $showHabitsManager) {
             RecurringHabitsSheet(store: store)
+        }
+        .sheet(item: $habitHistoryRequest) { request in
+            HabitHistorySheet(store: store, initialDayKey: request.dayKey)
         }
         .sheet(isPresented: $showPreviousWeekTodos) {
             PreviousWeekTodosSheet(store: store)

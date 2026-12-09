@@ -4,6 +4,7 @@ struct WeekPlannerView: View {
     @ObservedObject var store: PlannerStore
 
     let onEditDayMIT: (_ dayKey: String, _ weekKey: String) -> Void
+    let onOpenHabitHistory: (_ dayKey: String) -> Void
     let onAssignGoalToDay: (_ goal: PlannerData.TaskItem, _ weekKey: String) -> Void
     let onEditWeekGoal: (_ goal: PlannerData.TaskItem, _ weekKey: String) -> Void
     let onReorderWeekGoals: (_ weekKey: String) -> Void
@@ -535,6 +536,7 @@ struct WeekPlannerView: View {
         let isToday = dayKey == store.todayKey
         let isFuture = dayKey > store.todayKey
         let dayNum = PlannerCalendar.gregorian().component(.day, from: date)
+        let habitSnap = isFuture ? nil : store.habitSnapshot(forDayKey: dayKey)
 
         let placeholder: String = {
             if isToday { return "写下今天最重要的一件事" }
@@ -543,53 +545,85 @@ struct WeekPlannerView: View {
         }()
 
         return VStack(spacing: 0) {
-            Button {
-                onEditDayMIT(dayKey, weekKey)
-            } label: {
-                HStack(alignment: .top, spacing: 10) {
-                    // Left accent bar for today
-                    RoundedRectangle(cornerRadius: 2)
-                        .fill(isToday ? HealthTheme.accent : Color.clear)
-                        .frame(width: 3, height: 22)
+            HStack(alignment: .top, spacing: 8) {
+                Button {
+                    onEditDayMIT(dayKey, weekKey)
+                } label: {
+                    HStack(alignment: .top, spacing: 10) {
+                        // Left accent bar for today
+                        RoundedRectangle(cornerRadius: 2)
+                            .fill(isToday ? HealthTheme.accent : Color.clear)
+                            .frame(width: 3, height: 22)
+                            .padding(.top, 2)
+
+                        // Day column
+                        HStack(spacing: 4) {
+                            Text("周\(PlannerCalendar.weekdayChars[dayIndex])")
+                                .font(.system(size: 12, weight: isToday ? .bold : .medium))
+                                .foregroundColor(isToday ? HealthTheme.accent : HealthTheme.ink3)
+                            Text("\(dayNum)")
+                                .font(.system(size: 13.5, weight: isToday ? .bold : .semibold, design: .monospaced))
+                                .foregroundColor(isToday ? HealthTheme.accent : HealthTheme.ink2)
+                        }
+                        .frame(width: 54, alignment: .leading)
                         .padding(.top, 2)
 
-                    // Day column
-                    HStack(spacing: 4) {
-                        Text("周\(PlannerCalendar.weekdayChars[dayIndex])")
-                            .font(.system(size: 12, weight: isToday ? .bold : .medium))
-                            .foregroundColor(isToday ? HealthTheme.accent : HealthTheme.ink3)
-                        Text("\(dayNum)")
-                            .font(.system(size: 13.5, weight: isToday ? .bold : .semibold, design: .monospaced))
-                            .foregroundColor(isToday ? HealthTheme.accent : HealthTheme.ink2)
+                        // MIT text
+                        Text(mit.isEmpty ? placeholder : mit)
+                            .font(.system(size: 14, weight: isToday && !mit.isEmpty ? .semibold : .regular))
+                            .foregroundColor(mit.isEmpty ? HealthTheme.ink3.opacity(0.75) : HealthTheme.ink)
+                            .multilineTextAlignment(.leading)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.top, 1)
                     }
-                    .frame(width: 54, alignment: .leading)
-                    .padding(.top, 2)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
 
-                    // MIT text
-                    Text(mit.isEmpty ? placeholder : mit)
-                        .font(.system(size: 14, weight: isToday && !mit.isEmpty ? .semibold : .regular))
-                        .foregroundColor(mit.isEmpty ? HealthTheme.ink3.opacity(0.75) : HealthTheme.ink)
-                        .multilineTextAlignment(.leading)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.top, 1)
+                if isToday || (habitSnap?.totalCount ?? 0) > 0 {
+                    VStack(alignment: .trailing, spacing: 5) {
+                        if isToday {
+                            Text("今天")
+                                .font(.system(size: 10.5, weight: .semibold))
+                                .foregroundColor(HealthTheme.accent)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(HealthTheme.accentSoft)
+                                .clipShape(Capsule())
+                        }
 
-                    if isToday {
-                        Text("今天")
-                            .font(.system(size: 10.5, weight: .semibold))
-                            .foregroundColor(HealthTheme.accent)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(HealthTheme.accentSoft)
-                            .clipShape(Capsule())
+                        if let habitSnap, habitSnap.totalCount > 0 {
+                            Button {
+                                onOpenHabitHistory(dayKey)
+                            } label: {
+                                HStack(spacing: 3) {
+                                    Image(systemName: habitSnap.isAllDone ? "checkmark.circle.fill" : "repeat")
+                                        .font(.system(size: 9.5, weight: .semibold))
+                                    Text("例行 \(habitSnap.doneCount)/\(habitSnap.totalCount)")
+                                        .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                                }
+                                .foregroundColor(
+                                    habitSnap.isAllDone ? HealthTheme.olive :
+                                    habitSnap.doneCount > 0 ? HealthTheme.gold : HealthTheme.ink3
+                                )
+                                .padding(.horizontal, 6.5)
+                                .padding(.vertical, 3)
+                                .background(
+                                    habitSnap.isAllDone ? HealthTheme.accentSoft :
+                                    habitSnap.doneCount > 0 ? HealthTheme.goldSoft : HealthTheme.panelSubtle
+                                )
+                                .clipShape(Capsule())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("查看\(PlannerCalendar.shortDayLabel(forDayKey: dayKey))例行记录，已完成\(habitSnap.doneCount)项，共\(habitSnap.totalCount)项")
+                        }
                     }
                 }
-                .padding(.vertical, 10)
-                .padding(.horizontal, 4)
-                .background(isToday ? HealthTheme.accent.opacity(0.04) : Color.clear)
-                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .padding(.vertical, 10)
+            .padding(.horizontal, 4)
+            .background(isToday ? HealthTheme.accent.opacity(0.04) : Color.clear)
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
 
             if !isLast {
                 Divider()

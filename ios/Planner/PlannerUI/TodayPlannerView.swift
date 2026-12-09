@@ -4,7 +4,9 @@ struct TodayPlannerView: View {
     @ObservedObject var store: PlannerStore
 
     let onEditTodayMIT: () -> Void
+    let onEditWeekGoal: (_ goal: PlannerData.TaskItem, _ weekKey: String) -> Void
     let onManageHabits: () -> Void
+    let onOpenHabitHistory: (_ dayKey: String) -> Void
     let onOpenPreviousWeekTodos: () -> Void
     let onEditTodo: (TextItemEditTarget) -> Void
     let onReorderTodos: (ReorderListTarget) -> Void
@@ -18,6 +20,7 @@ struct TodayPlannerView: View {
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(spacing: 12) {
                     todayFocusHeroCard
+                    currentWeekGoalsCard
                     dailyHabitsCard
                     todoListCard
                         .id("todayTodosCard")
@@ -39,10 +42,8 @@ struct TodayPlannerView: View {
 
     private var todayFocusHeroCard: some View {
         let mit = store.todayMIT
-        let weekGoals = store.currentWeekGoals
-        let doneCount = weekGoals.filter(\.done).count
 
-        return VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .center) {
                 Label("今日最重要的一件事", systemImage: "sun.max.fill")
                     .font(.system(size: 12.5, weight: .semibold))
@@ -75,7 +76,7 @@ struct TodayPlannerView: View {
                                 .font(.system(size: 15, weight: .medium))
                                 .foregroundColor(HealthTheme.ink2)
                         }
-                        .padding(.vertical, 8)
+                        .padding(.vertical, 6)
                     } else {
                         Text(mit)
                             .font(.system(size: 21, weight: .semibold))
@@ -91,43 +92,6 @@ struct TodayPlannerView: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(mit.isEmpty ? "填写今日最重要的一件事" : "编辑今日最重要的一件事：\(mit)")
-
-            Divider()
-                .overlay(HealthTheme.line)
-
-            // Lightweight bridge to Week Planning (no duplicate goal list!)
-            Button {
-                withAnimation(.easeInOut(duration: 0.2)) {
-                    store.jumpToCurrentWeek()
-                    store.activeSegment = .week
-                }
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "target")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundColor(HealthTheme.accent)
-                    if weekGoals.isEmpty {
-                        Text("本周尚未定目标 · 去周规划")
-                            .font(.system(size: 12.5, weight: .medium))
-                            .foregroundColor(HealthTheme.ink2)
-                    } else {
-                        Text("本周目标 \(doneCount)/\(weekGoals.count) 已完成")
-                            .font(.system(size: 12.5, weight: .medium))
-                            .foregroundColor(HealthTheme.ink2)
-                            .monospacedDigit()
-                    }
-                    Spacer()
-                    HStack(spacing: 2) {
-                        Text("查看周规划")
-                            .font(.system(size: 12, weight: .medium))
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 10.5, weight: .semibold))
-                    }
-                    .foregroundColor(HealthTheme.accent)
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
         }
         .padding(16)
         .background(
@@ -145,14 +109,125 @@ struct TodayPlannerView: View {
         .shadow(color: HealthTheme.accent.opacity(0.05), radius: 10, y: 4)
     }
 
+    // MARK: - 1.5. Current Week Goals Card (本周目标一览)
+
+    private var currentWeekGoalsCard: some View {
+        let week = store.currentWeekInfo
+        let weekGoals = store.currentWeekGoals
+        let doneCount = weekGoals.filter(\.done).count
+        let todayIdx = week.dayKeys.firstIndex(of: store.todayKey)
+
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .center, spacing: 8) {
+                HStack(spacing: 5) {
+                    Image(systemName: "target")
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .foregroundColor(HealthTheme.accent)
+                    Text("本周目标")
+                        .font(.system(size: 14.5, weight: .semibold))
+                        .foregroundColor(HealthTheme.ink)
+                }
+
+                if !weekGoals.isEmpty {
+                    Text("\(doneCount)/\(weekGoals.count)")
+                        .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
+                        .foregroundColor(doneCount == weekGoals.count ? HealthTheme.olive : HealthTheme.ink3)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2)
+                        .background(doneCount == weekGoals.count ? HealthTheme.accentSoft : HealthTheme.panelSubtle)
+                        .clipShape(Capsule())
+                }
+
+                Spacer()
+
+                Button {
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        store.jumpToCurrentWeek()
+                        store.activeSegment = .week
+                    }
+                } label: {
+                    HStack(spacing: 2) {
+                        Text(weekGoals.isEmpty ? "去设定" : "周规划")
+                            .font(.system(size: 12, weight: .medium))
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 10.5, weight: .semibold))
+                    }
+                    .foregroundColor(HealthTheme.accent)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(HealthTheme.accentSoft)
+                    .clipShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+
+            if weekGoals.isEmpty {
+                Button {
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        store.jumpToCurrentWeek()
+                        store.activeSegment = .week
+                    }
+                } label: {
+                    HStack {
+                        Text("本周尚未定目标，点右上角去周规划写下关键目标")
+                            .font(.system(size: 13))
+                            .foregroundColor(HealthTheme.ink3)
+                        Spacer()
+                    }
+                    .padding(.vertical, 4)
+                }
+                .buttonStyle(.plain)
+            } else {
+                VStack(spacing: 2) {
+                    ForEach(weekGoals) { goal in
+                        let assignedIdx = store.assignedDayIndex(forGoalText: goal.text, in: week)
+                        let assignedToToday = assignedIdx != nil && assignedIdx == todayIdx
+
+                        HStack(alignment: .center, spacing: 8) {
+                            PlannerCheckCircle(done: goal.done) {
+                                store.toggleWeekGoal(id: goal.id, weekKey: week.key)
+                            }
+
+                            Button {
+                                onEditWeekGoal(goal, week.key)
+                            } label: {
+                                Text(goal.text)
+                                    .font(.system(size: 14.5))
+                                    .foregroundColor(goal.done ? HealthTheme.ink3 : HealthTheme.ink)
+                                    .strikethrough(goal.done)
+                                    .multilineTextAlignment(.leading)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(.vertical, 4)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+
+                            if let assignedIdx {
+                                Text(assignedToToday ? "今日焦点" : "周\(PlannerCalendar.weekdayChars[assignedIdx])")
+                                    .font(.system(size: 10.5, weight: .semibold))
+                                    .foregroundColor(assignedToToday ? HealthTheme.accent : HealthTheme.ink3)
+                                    .padding(.horizontal, 7)
+                                    .padding(.vertical, 2.5)
+                                    .background(assignedToToday ? HealthTheme.accentSoft : HealthTheme.panelSubtle)
+                                    .clipShape(Capsule())
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .healthCard(padding: 15)
+    }
+
     // MARK: - 2. Daily Habits Card (今日例行 · 纯周期习惯)
 
     private var dailyHabitsCard: some View {
         let habits = store.todayHabits
         let doneCount = habits.filter(\.done).count
+        let yesterdaySnap = store.yesterdayHabitSnapshot
 
         return VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .center, spacing: 8) {
+            HStack(alignment: .center, spacing: 6) {
                 Text("今日例行")
                     .font(.system(size: 14.5, weight: .semibold))
                     .foregroundColor(HealthTheme.ink)
@@ -167,19 +242,37 @@ struct TodayPlannerView: View {
                         .clipShape(Capsule())
                 }
 
-                Spacer()
+                Spacer(minLength: 4)
+
+                Button {
+                    onOpenHabitHistory(store.yesterdayKey)
+                } label: {
+                    HStack(spacing: 3.5) {
+                        Image(systemName: "clock.arrow.circlepath")
+                            .font(.system(size: 10.5, weight: .semibold))
+                        Text("往日记录")
+                            .font(.system(size: 11.5, weight: .medium))
+                    }
+                    .foregroundColor(HealthTheme.ink2)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 5)
+                    .background(HealthTheme.panelSubtle)
+                    .clipShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("查看往日例行完成情况")
 
                 Button {
                     onManageHabits()
                 } label: {
-                    HStack(spacing: 4) {
+                    HStack(spacing: 3.5) {
                         Image(systemName: "repeat")
-                            .font(.system(size: 11, weight: .semibold))
+                            .font(.system(size: 10.5, weight: .semibold))
                         Text("管理习惯")
-                            .font(.system(size: 12, weight: .medium))
+                            .font(.system(size: 11.5, weight: .medium))
                     }
                     .foregroundColor(HealthTheme.accent)
-                    .padding(.horizontal, 9)
+                    .padding(.horizontal, 8)
                     .padding(.vertical, 5)
                     .background(HealthTheme.accentSoft)
                     .clipShape(Capsule())
@@ -244,8 +337,48 @@ struct TodayPlannerView: View {
                     }
                 }
             }
+
+            if yesterdaySnap.totalCount > 0 {
+                Divider()
+                    .overlay(HealthTheme.line)
+                    .padding(.top, 2)
+
+                Button {
+                    onOpenHabitHistory(store.yesterdayKey)
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: yesterdaySnap.isAllDone ? "checkmark.circle.fill" : "clock.arrow.circlepath")
+                            .font(.system(size: 12))
+                            .foregroundColor(yesterdaySnap.isAllDone ? HealthTheme.olive : HealthTheme.ink3)
+
+                        Text(yesterdaySummaryText(yesterdaySnap))
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundColor(HealthTheme.ink2)
+                            .lineLimit(1)
+
+                        Spacer(minLength: 4)
+
+                        HStack(spacing: 2) {
+                            Text("查看往日")
+                                .font(.system(size: 11.5, weight: .medium))
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 10, weight: .semibold))
+                        }
+                        .foregroundColor(HealthTheme.accent)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
         }
         .healthCard(padding: 15)
+    }
+
+    private func yesterdaySummaryText(_ snap: PlannerDailyHabitSnapshot) -> String {
+        if snap.isAllDone {
+            return "昨日例行全部完成（\(snap.doneCount)/\(snap.totalCount)）"
+        }
+        return "昨日例行完成 \(snap.doneCount)/\(snap.totalCount)"
     }
 
     // MARK: - 3. Todos Card (本周待办·周刷新 ｜ 长期待办·持续累积)

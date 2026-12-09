@@ -3,6 +3,7 @@ import SwiftUI
 
 struct HealthView: View {
     @ObservedObject var store: HealthStore
+    @ObservedObject var backupCoordinator: AppBackupCoordinator
 
     @State private var showMealComposer = false
     @State private var showWeightEntry = false
@@ -68,7 +69,7 @@ struct HealthView: View {
                 .presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $showSettings) {
-            HealthSettingsSheet(store: store)
+            HealthSettingsSheet(store: store, backupCoordinator: backupCoordinator)
         }
         .sheet(isPresented: $showWeightHistory) {
             WeightHistorySheet(store: store)

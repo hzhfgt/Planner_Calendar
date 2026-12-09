@@ -1,24 +1,4 @@
 import SwiftUI
-import UniformTypeIdentifiers
-
-// MARK: - JSON Document for Export
-
-struct PlannerJSONDocument: FileDocument {
-    static var readableContentTypes: [UTType] { [.json] }
-    var data: Data
-
-    init(data: Data) {
-        self.data = data
-    }
-
-    init(configuration: ReadConfiguration) throws {
-        self.data = configuration.file.regularFileContents ?? Data()
-    }
-
-    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
-        FileWrapper(regularFileWithContents: data)
-    }
-}
 
 // MARK: - 1. Day MIT Editor Sheet (with Quick-Pick from Week Goals)
 

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct HalfYearPlannerView: View {
     @ObservedObject var store: PlannerStore
+    var isBackupBusy: Bool = false
 
     let onAddHalfGoal: (PlannerHalfYear) -> Void
     let onEditHalfGoal: (PlannerData.HalfGoal) -> Void
@@ -361,11 +362,20 @@ struct HalfYearPlannerView: View {
     // MARK: - 4. Backup Footer
 
     private var backupFooter: some View {
-        HStack(spacing: 14) {
-            Button {
-                onExportBackup()
-            } label: {
-                Label("导出备份", systemImage: "square.and.arrow.up")
+        VStack(spacing: 8) {
+            HStack(spacing: 12) {
+                Button {
+                    onExportBackup()
+                } label: {
+                    HStack(spacing: 6) {
+                        if isBackupBusy {
+                            ProgressView()
+                                .scaleEffect(0.75)
+                        } else {
+                            Image(systemName: "archivebox")
+                        }
+                        Text("全量备份导出")
+                    }
                     .font(.system(size: 12.5, weight: .medium))
                     .foregroundColor(HealthTheme.ink2)
                     .padding(.horizontal, 14)
@@ -373,22 +383,30 @@ struct HalfYearPlannerView: View {
                     .background(HealthTheme.panel)
                     .clipShape(Capsule())
                     .overlay(Capsule().stroke(HealthTheme.line, lineWidth: 1))
-            }
-            .buttonStyle(.plain)
+                }
+                .buttonStyle(.plain)
+                .disabled(isBackupBusy)
 
-            Button {
-                onImportBackup()
-            } label: {
-                Label("导入数据", systemImage: "square.and.arrow.down")
-                    .font(.system(size: 12.5, weight: .medium))
-                    .foregroundColor(HealthTheme.ink2)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 8)
-                    .background(HealthTheme.panel)
-                    .clipShape(Capsule())
-                    .overlay(Capsule().stroke(HealthTheme.line, lineWidth: 1))
+                Button {
+                    onImportBackup()
+                } label: {
+                    Label("合并导入", systemImage: "square.and.arrow.down")
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundColor(HealthTheme.ink2)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
+                        .background(HealthTheme.panel)
+                        .clipShape(Capsule())
+                        .overlay(Capsule().stroke(HealthTheme.line, lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                .disabled(isBackupBusy)
             }
-            .buttonStyle(.plain)
+
+            Text("一键打包规划、健康记录与餐食照片（ZIP），导入自动合并且兼容旧版 JSON")
+                .font(.system(size: 11))
+                .foregroundColor(HealthTheme.ink3)
+                .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
         .padding(.top, 4)

@@ -9,10 +9,17 @@ private enum AppTab: Hashable {
 @main
 struct PlannerApp: App {
     @State private var selectedTab: AppTab = .planner
-    @StateObject private var plannerStore = PlannerStore()
-    @StateObject private var healthStore = HealthStore()
+    @StateObject private var plannerStore: PlannerStore
+    @StateObject private var healthStore: HealthStore
+    @StateObject private var backupCoordinator: AppBackupCoordinator
 
     init() {
+        let planner = PlannerStore()
+        let health = HealthStore()
+        _plannerStore = StateObject(wrappedValue: planner)
+        _healthStore = StateObject(wrappedValue: health)
+        _backupCoordinator = StateObject(wrappedValue: AppBackupCoordinator(plannerStore: planner, healthStore: health))
+
         let appearance = UITabBarAppearance()
         appearance.configureWithOpaqueBackground()
         appearance.backgroundColor = UIColor(red: 246 / 255, green: 246 / 255, blue: 244 / 255, alpha: 0.96)
@@ -24,13 +31,13 @@ struct PlannerApp: App {
     var body: some Scene {
         WindowGroup {
             TabView(selection: $selectedTab) {
-                PlannerHomeView(store: plannerStore)
+                PlannerHomeView(store: plannerStore, backupCoordinator: backupCoordinator)
                     .tabItem {
                         Label("规划", systemImage: "calendar")
                     }
                     .tag(AppTab.planner)
 
-                HealthView(store: healthStore)
+                HealthView(store: healthStore, backupCoordinator: backupCoordinator)
                     .tabItem {
                         Label("健康", systemImage: "heart")
                     }

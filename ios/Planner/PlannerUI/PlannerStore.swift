@@ -701,6 +701,29 @@ final class PlannerStore: ObservableObject {
 
     // MARK: - Backup Export & Import
 
+    func ensureLoadedAndFlushed() async throws {
+        if !hasLoadedFromDisk {
+            await loadIfNeeded()
+        }
+        guard hasLoadedFromDisk else {
+            throw PlannerDataError.invalidData
+        }
+        await saveTail?.value
+    }
+
+    func applyMergedBackup(_ merged: PlannerData) async throws {
+        try await ensureLoadedAndFlushed()
+        let clean = try merged.validated()
+        let encoded = try Self.encoder.encode(clean)
+        guard let json = String(data: encoded, encoding: .utf8) else {
+            throw PlannerDataError.invalidData
+        }
+        try await files.write(json)
+        data = clean
+        now = Date()
+        bannerError = nil
+    }
+
     func makeExportData() throws -> Data {
         let clean = try data.validated()
         return try Self.prettyEncoder.encode(clean)

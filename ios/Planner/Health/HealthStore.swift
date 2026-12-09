@@ -80,6 +80,24 @@ final class HealthStore: ObservableObject {
             await syncSteps(requestPermission: false)
             return
         }
+        await loadFromDiskOnly()
+        if hasLoadedFromDisk {
+            await syncSteps(requestPermission: true)
+        }
+    }
+
+    /// Loads health data from disk without prompting for HealthKit authorization.
+    /// Used by unified backup export/import when triggered from another tab.
+    func ensureLoadedFromDisk() async throws {
+        if hasLoadedFromDisk { return }
+        await loadFromDiskOnly()
+        if !hasLoadedFromDisk {
+            throw HealthError.invalidData
+        }
+    }
+
+    private func loadFromDiskOnly() async {
+        if hasLoadedFromDisk { return }
         if let existing = loadTask {
             await existing.value
             return
@@ -109,9 +127,6 @@ final class HealthStore: ObservableObject {
         loadTask = task
         await task.value
         loadTask = nil
-        if hasLoadedFromDisk {
-            await syncSteps(requestPermission: true)
-        }
     }
 
     func handleForegroundRefresh() async {
@@ -399,6 +414,27 @@ final class HealthStore: ObservableObject {
 
     func exportBackupData() async throws -> Data {
         try await files.exportJSON(data)
+    }
+
+    func existingPhotoFilenames() async -> Set<String> {
+        await files.listPhotoFilenames()
+    }
+
+    func readAllMealPhotos() async -> [String: Data] {
+        await files.readPhotos(for: data.meals)
+    }
+
+    func applyMergedBackup(_ merged: HealthData, photosToWrite: [String: Data]) async throws {
+        try await ensureLoadedFromDisk()
+        for (filename, photoData) in photosToWrite {
+            try await files.savePhotoData(photoData, filename: filename)
+        }
+        let clean = try merged.validated()
+        try await files.write(clean)
+        data = clean
+        stepsByDay = clean.cachedSteps
+        bannerError = nil
+        await syncSteps(requestPermission: false)
     }
 
     func importBackupData(_ rawData: Data) async throws {

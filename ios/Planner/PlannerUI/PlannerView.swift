@@ -82,6 +82,7 @@ enum ReorderListTarget: Identifiable, Equatable {
 
 struct PlannerHomeView: View {
     @ObservedObject var store: PlannerStore
+    @ObservedObject var backupCoordinator: AppBackupCoordinator
     @Namespace private var segmentNamespace
 
     @State private var mitEditRequest: DayMITEditRequest?
@@ -93,10 +94,12 @@ struct PlannerHomeView: View {
     @State private var habitHistoryRequest: HabitHistoryRequest?
     @State private var showPreviousWeekTodos = false
 
-    @State private var exportDocument: PlannerJSONDocument?
+    @State private var exportDocument: BackupArchiveDocument?
+    @State private var exportFilename: String = "shiguang-backup"
+    @State private var exportedPhotoCount: Int = 0
     @State private var showExporter = false
     @State private var showImporter = false
-    @State private var pendingImportData: Data?
+    @State private var pendingMergePlan: AppBackupMergePlan?
     @State private var showImportConfirm = false
 
     var body: some View {
@@ -165,6 +168,7 @@ struct PlannerHomeView: View {
                     case .half:
                         HalfYearPlannerView(
                             store: store,
+                            isBackupBusy: backupCoordinator.isBusy,
                             onAddHalfGoal: { half in
                                 halfGoalEditRequest = HalfGoalEditRequest(goalId: nil, half: half)
                             },
@@ -234,34 +238,42 @@ struct PlannerHomeView: View {
         .fileExporter(
             isPresented: $showExporter,
             document: exportDocument,
-            contentType: .json,
-            defaultFilename: "planner-\(store.todayKey)"
+            contentType: .zip,
+            defaultFilename: exportFilename
         ) { result in
             if case .failure(let error) = result {
                 store.bannerError = "导出失败：\(error.localizedDescription)"
             } else {
-                store.showToast("备份已导出")
+                let photoSuffix = exportedPhotoCount > 0 ? "（含 \(exportedPhotoCount) 张照片）" : ""
+                store.showToast("全量备份已导出\(photoSuffix)")
             }
         }
         .fileImporter(
             isPresented: $showImporter,
-            allowedContentTypes: [.json],
+            allowedContentTypes: [.zip, .json],
             allowsMultipleSelection: false
         ) { result in
             handleImportSelection(result)
         }
-        .alert("确认导入并覆盖数据？", isPresented: $showImportConfirm) {
+        .alert("确认合并导入备份？", isPresented: $showImportConfirm) {
             Button("取消", role: .cancel) {
-                pendingImportData = nil
+                pendingMergePlan = nil
             }
-            Button("确认覆盖", role: .destructive) {
-                if let raw = pendingImportData {
-                    pendingImportData = nil
-                    Task { _ = await store.importBackupData(raw) }
+            Button("确认合并") {
+                if let plan = pendingMergePlan {
+                    pendingMergePlan = nil
+                    Task {
+                        do {
+                            try await backupCoordinator.commitMerge(plan)
+                            store.showToast(plan.completionToast)
+                        } catch {
+                            store.bannerError = "合并导入失败：\(error.localizedDescription)"
+                        }
+                    }
                 }
             }
         } message: {
-            Text("导入将替换全部计划、目标、待办与习惯数据，此操作不可撤销。建议先导出当前备份。")
+            Text(pendingMergePlan?.previewDescription ?? "合并导入仅补充新增与更新记录，不会删除本地已有数据。")
         }
     }
 
@@ -367,12 +379,17 @@ struct PlannerHomeView: View {
     // MARK: - Backup Helpers
 
     private func startExport() {
-        do {
-            let data = try store.makeExportData()
-            exportDocument = PlannerJSONDocument(data: data)
-            showExporter = true
-        } catch {
-            store.bannerError = "导出失败：\(error.localizedDescription)"
+        guard !backupCoordinator.isBusy else { return }
+        Task {
+            do {
+                let prepared = try await backupCoordinator.prepareFullExport()
+                exportDocument = prepared.document
+                exportFilename = prepared.defaultFilename
+                exportedPhotoCount = prepared.photoCount
+                showExporter = true
+            } catch {
+                store.bannerError = "打包全量备份失败：\(error.localizedDescription)"
+            }
         }
     }
 
@@ -382,17 +399,14 @@ struct PlannerHomeView: View {
             store.bannerError = "未能读取文件：\(error.localizedDescription)"
         case .success(let urls):
             guard let url = urls.first else { return }
-            let accessed = url.startAccessingSecurityScopedResource()
-            defer { if accessed { url.stopAccessingSecurityScopedResource() } }
-            do {
-                let raw = try Data(contentsOf: url)
-                // Validate early before asking for confirmation.
-                let decoded = try JSONDecoder().decode(PlannerData.self, from: raw)
-                _ = try decoded.validated()
-                pendingImportData = raw
-                showImportConfirm = true
-            } catch {
-                store.bannerError = PlannerDataError.invalidData.localizedDescription
+            Task {
+                do {
+                    let plan = try await backupCoordinator.prepareMergeImport(from: url)
+                    pendingMergePlan = plan
+                    showImportConfirm = true
+                } catch {
+                    store.bannerError = error.localizedDescription
+                }
             }
         }
     }

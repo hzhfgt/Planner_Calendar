@@ -13,15 +13,21 @@
 
 **免费签名不是永久安装。** Personal Team 的描述文件自签发起 7 天过期，到期后连接同一台 Mac，在同一个工程中再按 **⌘R** 即可。详见 [Apple 个人团队说明](https://developer.apple.com/help/account/basics/about-your-developer-account) 和 [开发者模式说明](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device)。
 
-## 带上已有计划
+## 全量打包备份与合并导入
 
-在原电脑版点 **导出数据**，把 JSON 备份用隔空投送或“文件”传到 iPhone。打开手机 App，滑到页面底部点 **导入**，选择文件并确认。导入会替换手机的整份计划，不会合并；手机已有内容时请先导出备份。
+手机 App 在 **规划 → 半年视图底部** 以及 **健康 → 右上角设置** 均提供统一的全量数据备份入口：
 
-手机数据保存在 App 自己的文件夹中，与 Safari 和电脑版分开，不会自动同步。删除 App 前请先在 **导出数据** 中把备份存到 App 以外的位置。
+- **一键全量导出（ZIP）**：打包导出 `shiguang-backup-YYYY-MM-DD.zip`，内含 `manifest.json`、规划全量数据（`planner-v1.json`）、健康全量数据（`health-v1.json`）以及全部餐食照片（`health-photos/*.jpg`）。OpenRouter API Key 保存在系统钥匙串中，不随备份导出。
+- **智能合并导入（ZIP / 旧版 JSON）**：导入前自动校验并展示将新增/更新的条目与照片数量，确认后执行**无损合并**（不删除或覆盖本地已有数据）：
+  - 规划数据按 ID 去重补充半年目标、周目标、每日焦点、待办与周期习惯，自动合并跨设备同日习惯记录，并立即同步桌面小组件。
+  - 健康数据按日期（取较新 `updatedAt`）合并体重、按 ID 补充饮食记录、按每日较大值合并步数缓存，并自动恢复本地缺失的餐食照片。
+  - 向下兼容旧版电脑/手机导出的单文件 `planner-*.json` 和 `health-*.json`，均按合并模式导入。
+
+手机数据保存在 App 自己的文件夹中，与 Safari 和电脑版分开，不会自动同步。删除 App 前请先使用 **全量备份导出** 把 `.zip` 存到“文件”或电脑等 App 以外的位置。
 
 ## 健康管理模块
 
-手机 App 底部新增独立的 **规划 / 健康** 双 Tab 切换。健康模块的数据独立存储在 App 目录的 `health-v1.json` 与 `health-photos/` 中，不影响原有规划数据与桌面小组件，并在健康设置中提供独立的 JSON 导出/导入备份。
+手机 App 底部提供 **规划 / 健康** 双 Tab 切换。健康模块的数据独立存储在 App 目录的 `health-v1.json` 与 `health-photos/` 中，不影响原有规划数据与桌面小组件，并与规划数据一起纳入统一的一键全量打包备份与合并导入。
 
 - **两个核心操作**：点击「记体重」输入当日体重（kg），点击「记一餐」拍摄或选择餐食照片和/或输入文字描述，由 AI 估算热量；其余统计、趋势图（7 天 / 30 天 / 90 天 / 全部）与近 7 日热量概览均由 App 自动完成。
 - **步数来源（Apple 健康 / HealthKit）**：首次进入健康页会请求读取「健康」App 中的步数，按最新体重自动换算步数消耗，并与每日卡路里上限、当日饮食摄入共同计算当日剩余卡路里。请在 Xcode 的 **TARGETS → Planner → Signing & Capabilities** 确认已勾选 **HealthKit**（需要支持的 Apple 开发者账号签名）。

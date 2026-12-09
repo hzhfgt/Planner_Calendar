@@ -631,6 +631,7 @@ struct WeightHistorySheet: View {
 
 struct HealthSettingsSheet: View {
     @ObservedObject var store: HealthStore
+    @ObservedObject var backupCoordinator: AppBackupCoordinator
     @Environment(\.dismiss) private var dismiss
 
     @State private var limitText = ""
@@ -642,9 +643,14 @@ struct HealthSettingsSheet: View {
     @State private var testResult: String?
     @State private var testFailed = false
 
-    @State private var exportDocument: HealthJSONDocument?
+    @State private var exportDocument: BackupArchiveDocument?
+    @State private var exportFilename = "shiguang-backup"
+    @State private var exportedPhotoCount = 0
     @State private var showExporter = false
     @State private var showImporter = false
+    @State private var pendingMergePlan: AppBackupMergePlan?
+    @State private var showImportConfirm = false
+    @State private var backupError: String?
 
     private let limitPresets = [1500, 1800, 2000, 2200]
 
@@ -801,21 +807,38 @@ struct HealthSettingsSheet: View {
                     Text("仅需填写 OpenRouter API Key；模型列表从 OpenRouter 自动拉取，支持搜索。Thinking Effort 仅对支持思考推理的模型生效。")
                 }
 
-                Section("数据备份（独立于规划数据）") {
-                    Button("导出健康数据（JSON）") {
-                        Task {
-                            if let data = try? await store.exportBackupData() {
-                                exportDocument = HealthJSONDocument(data: data)
-                                showExporter = true
+                Section {
+                    Button {
+                        startFullExport()
+                    } label: {
+                        HStack {
+                            Text(backupCoordinator.isBusy ? "正在打包全量备份…" : "一键打包导出全量备份（ZIP）")
+                                .foregroundColor(HealthTheme.accent)
+                            Spacer()
+                            if backupCoordinator.isBusy {
+                                ProgressView()
                             }
                         }
                     }
-                    .foregroundColor(HealthTheme.accent)
+                    .disabled(backupCoordinator.isBusy)
 
-                    Button("导入健康数据（JSON）") {
+                    Button("合并导入备份（ZIP / 旧版 JSON）") {
+                        backupError = nil
                         showImporter = true
                     }
                     .foregroundColor(HealthTheme.ink)
+                    .disabled(backupCoordinator.isBusy)
+
+                    if let backupError {
+                        Text(backupError)
+                            .font(.system(size: 12.5))
+                            .foregroundColor(HealthTheme.danger)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                } header: {
+                    Text("全量数据备份")
+                } footer: {
+                    Text("导出包包含规划数据、健康记录与全部餐食照片（不含钥匙串中的 API Key）；导入时自动合并新增与更新数据，不会覆盖本地已有记录，并兼容旧版单文件 JSON。")
                 }
             }
             .navigationTitle("健康设置")
@@ -856,27 +879,72 @@ struct HealthSettingsSheet: View {
         .fileExporter(
             isPresented: $showExporter,
             document: exportDocument,
-            contentType: .json,
-            defaultFilename: "health-\(store.todayKey)"
-        ) { _ in }
+            contentType: .zip,
+            defaultFilename: exportFilename
+        ) { result in
+            if case .failure(let error) = result {
+                backupError = "导出失败：\(error.localizedDescription)"
+            } else {
+                backupError = nil
+                let photoSuffix = exportedPhotoCount > 0 ? "（含 \(exportedPhotoCount) 张照片）" : ""
+                store.showToast("全量备份已导出\(photoSuffix)")
+            }
+        }
         .fileImporter(
             isPresented: $showImporter,
-            allowedContentTypes: [.json]
+            allowedContentTypes: [.zip, .json]
         ) { result in
-            guard case .success(let url) = result else { return }
-            let accessed = url.startAccessingSecurityScopedResource()
-            defer { if accessed { url.stopAccessingSecurityScopedResource() } }
-            guard let raw = try? Data(contentsOf: url) else {
-                store.bannerError = "无法读取所选备份文件。"
-                return
-            }
-            Task {
-                do {
-                    try await store.importBackupData(raw)
-                    dismiss()
-                } catch {
-                    store.bannerError = error.localizedDescription
+            switch result {
+            case .failure(let error):
+                backupError = "未能读取备份文件：\(error.localizedDescription)"
+            case .success(let url):
+                Task {
+                    do {
+                        let plan = try await backupCoordinator.prepareMergeImport(from: url)
+                        backupError = nil
+                        pendingMergePlan = plan
+                        showImportConfirm = true
+                    } catch {
+                        backupError = error.localizedDescription
+                    }
                 }
+            }
+        }
+        .alert("确认合并导入备份？", isPresented: $showImportConfirm) {
+            Button("取消", role: .cancel) {
+                pendingMergePlan = nil
+            }
+            Button("确认合并") {
+                if let plan = pendingMergePlan {
+                    pendingMergePlan = nil
+                    Task {
+                        do {
+                            try await backupCoordinator.commitMerge(plan)
+                            store.showToast(plan.completionToast)
+                            dismiss()
+                        } catch {
+                            backupError = "合并导入失败：\(error.localizedDescription)"
+                        }
+                    }
+                }
+            }
+        } message: {
+            Text(pendingMergePlan?.previewDescription ?? "合并导入仅补充新增与更新记录，不会删除本地已有数据。")
+        }
+    }
+
+    private func startFullExport() {
+        guard !backupCoordinator.isBusy else { return }
+        backupError = nil
+        Task {
+            do {
+                let prepared = try await backupCoordinator.prepareFullExport()
+                exportDocument = prepared.document
+                exportFilename = prepared.defaultFilename
+                exportedPhotoCount = prepared.photoCount
+                showExporter = true
+            } catch {
+                backupError = "打包全量备份失败：\(error.localizedDescription)"
             }
         }
     }
@@ -1043,22 +1111,5 @@ private struct OpenRouterModelPickerSheet: View {
             .padding(.vertical, 1.5)
             .background(bg)
             .clipShape(Capsule())
-    }
-}
-
-private struct HealthJSONDocument: FileDocument {
-    static var readableContentTypes: [UTType] { [.json] }
-    var data: Data
-
-    init(data: Data) {
-        self.data = data
-    }
-
-    init(configuration: ReadConfiguration) throws {
-        self.data = configuration.file.regularFileContents ?? Data()
-    }
-
-    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
-        FileWrapper(regularFileWithContents: data)
     }
 }

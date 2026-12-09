@@ -35,6 +35,9 @@
 		A40000000000000000000005 /* WeekPlannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B40000000000000000000005 /* WeekPlannerView.swift */; };
 		A40000000000000000000006 /* HalfYearPlannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B40000000000000000000006 /* HalfYearPlannerView.swift */; };
 		A40000000000000000000007 /* PlannerSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = B40000000000000000000007 /* PlannerSheets.swift */; };
+		A50000000000000000000001 /* BackupZipArchive.swift in Sources */ = {isa = PBXBuildFile; fileRef = B50000000000000000000001 /* BackupZipArchive.swift */; };
+		A50000000000000000000002 /* AppBackupService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B50000000000000000000002 /* AppBackupService.swift */; };
+		A50000000000000000000003 /* AppBackupCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = B50000000000000000000003 /* AppBackupCoordinator.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -104,6 +107,9 @@
 		B40000000000000000000005 /* WeekPlannerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeekPlannerView.swift; sourceTree = "<group>"; };
 		B40000000000000000000006 /* HalfYearPlannerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HalfYearPlannerView.swift; sourceTree = "<group>"; };
 		B40000000000000000000007 /* PlannerSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlannerSheets.swift; sourceTree = "<group>"; };
+		B50000000000000000000001 /* BackupZipArchive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupZipArchive.swift; sourceTree = "<group>"; };
+		B50000000000000000000002 /* AppBackupService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppBackupService.swift; sourceTree = "<group>"; };
+		B50000000000000000000003 /* AppBackupCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppBackupCoordinator.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -142,6 +148,7 @@
 		C00000000000000000000002 /* Planner */ = {
 			isa = PBXGroup;
 			children = (
+				C50000000000000000000001 /* Backup */,
 				C40000000000000000000001 /* PlannerUI */,
 				C30000000000000000000001 /* Health */,
 				B00000000000000000000001 /* PlannerApp.swift */,
@@ -152,6 +159,16 @@
 				B00000000000000000000009 /* Info.plist */,
 			);
 			path = Planner;
+			sourceTree = "<group>";
+		};
+		C50000000000000000000001 /* Backup */ = {
+			isa = PBXGroup;
+			children = (
+				B50000000000000000000001 /* BackupZipArchive.swift */,
+				B50000000000000000000002 /* AppBackupService.swift */,
+				B50000000000000000000003 /* AppBackupCoordinator.swift */,
+			);
+			path = Backup;
 			sourceTree = "<group>";
 		};
 		C40000000000000000000001 /* PlannerUI */ = {
@@ -341,6 +358,9 @@
 				A40000000000000000000005 /* WeekPlannerView.swift in Sources */,
 				A40000000000000000000006 /* HalfYearPlannerView.swift in Sources */,
 				A40000000000000000000007 /* PlannerSheets.swift in Sources */,
+				A50000000000000000000001 /* BackupZipArchive.swift in Sources */,
+				A50000000000000000000002 /* AppBackupService.swift in Sources */,
+				A50000000000000000000003 /* AppBackupCoordinator.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

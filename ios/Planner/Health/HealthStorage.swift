@@ -65,6 +65,46 @@ actor HealthFiles {
         try? FileManager.default.removeItem(at: photoURL(for: filename))
     }
 
+    func savePhotoData(_ data: Data, filename: String) throws {
+        guard !data.isEmpty else { return }
+        let safeName = URL(fileURLWithPath: filename).lastPathComponent
+        guard !safeName.isEmpty, !safeName.hasPrefix(".") else { return }
+        try FileManager.default.createDirectory(at: photosDirectory, withIntermediateDirectories: true)
+        let target = photosDirectory.appendingPathComponent(safeName)
+        try data.write(to: target, options: .atomic)
+    }
+
+    func listPhotoFilenames() -> Set<String> {
+        guard let entries = try? FileManager.default.contentsOfDirectory(
+            at: photosDirectory,
+            includingPropertiesForKeys: [.isRegularFileKey, .fileSizeKey],
+            options: [.skipsHiddenFiles]
+        ) else {
+            return []
+        }
+        var names = Set<String>()
+        for url in entries {
+            let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
+            if values?.isRegularFile == true, (values?.fileSize ?? 0) > 0 {
+                names.insert(url.lastPathComponent)
+            }
+        }
+        return names
+    }
+
+    func readPhotos(for meals: [MealEntry]) -> [String: Data] {
+        var result: [String: Data] = [:]
+        for meal in meals {
+            guard let filename = meal.photoFilename else { continue }
+            let safeName = URL(fileURLWithPath: filename).lastPathComponent
+            guard !safeName.isEmpty, result[safeName] == nil else { continue }
+            if let data = readPhotoData(filename: safeName), !data.isEmpty {
+                result[safeName] = data
+            }
+        }
+        return result
+    }
+
     func exportJSON(_ data: HealthData) throws -> Data {
         let clean = try data.validated()
         return try Self.encoder.encode(clean)

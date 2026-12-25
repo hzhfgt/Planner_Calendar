@@ -45,6 +45,16 @@ struct PlannerApp: App {
             }
             .tint(HealthTheme.accent)
             .preferredColorScheme(.light)
+            // Refresh even when Health is not mounted. Transient interruptions
+            // (for example a permission prompt) are not a new app session.
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
+                healthStore.jumpToToday()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
+                if UIApplication.shared.applicationState == .active {
+                    healthStore.jumpToToday()
+                }
+            }
             .onOpenURL { url in
                 if url == PlannerLink.currentWeekTodos {
                     selectedTab = .planner

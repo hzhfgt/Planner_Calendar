@@ -5,8 +5,13 @@ struct HealthView: View {
     @ObservedObject var store: HealthStore
     @ObservedObject var backupCoordinator: AppBackupCoordinator
 
-    @State private var showMealComposer = false
-    @State private var showWeightEntry = false
+    // A draft keeps its original day even if the dashboard rolls over while editing.
+    private struct EntryDay: Identifiable {
+        let id: String
+    }
+
+    @State private var mealDay: EntryDay?
+    @State private var weightDay: EntryDay?
     @State private var showSettings = false
     @State private var showWeightHistory = false
     @State private var selectedMeal: MealEntry?
@@ -52,19 +57,16 @@ struct HealthView: View {
         .task {
             await store.loadIfNeeded()
         }
-        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
-            Task { await store.handleForegroundRefresh() }
-        }
-        .sheet(isPresented: $showMealComposer) {
-            MealComposerSheet(store: store, onOpenSettings: {
-                showMealComposer = false
+        .sheet(item: $mealDay) { day in
+            MealComposerSheet(store: store, dayKey: day.id, onOpenSettings: {
+                mealDay = nil
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
                     showSettings = true
                 }
             })
         }
-        .sheet(isPresented: $showWeightEntry) {
-            WeightEntrySheet(store: store)
+        .sheet(item: $weightDay) { day in
+            WeightEntrySheet(store: store, dayKey: day.id)
                 .presentationDetents([.height(300)])
                 .presentationDragIndicator(.visible)
         }
@@ -175,7 +177,7 @@ struct HealthView: View {
     private var quickActionRow: some View {
         HStack(spacing: 10) {
             Button {
-                showMealComposer = true
+                mealDay = EntryDay(id: store.selectedDateKey)
             } label: {
                 HStack(spacing: 10) {
                     Image(systemName: "camera.fill")
@@ -204,7 +206,7 @@ struct HealthView: View {
             .accessibilityIdentifier("healthLogMealButton")
 
             Button {
-                showWeightEntry = true
+                weightDay = EntryDay(id: store.selectedDateKey)
             } label: {
                 HStack(spacing: 10) {
                     Image(systemName: "scalemass.fill")
@@ -218,7 +220,7 @@ struct HealthView: View {
                         Text("记体重")
                             .font(.system(size: 15, weight: .semibold))
                             .foregroundColor(HealthTheme.ink)
-                        if let todayWeight = store.todayWeightEntry {
+                        if let todayWeight = store.weightEntry(forDayKey: store.selectedDateKey) {
                             Text(String(format: "%.1f kg", todayWeight.weightKg))
                                 .font(.system(size: 11.5, weight: .medium, design: .monospaced))
                                 .foregroundColor(HealthTheme.accent)

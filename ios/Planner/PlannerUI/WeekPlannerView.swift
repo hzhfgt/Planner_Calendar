@@ -43,6 +43,7 @@ struct WeekPlannerView: View {
 
     private func weekNavigatorCard(week: PlannerWeekInfo) -> some View {
         let weeks = store.viewedHalfWeeks
+        let currentWeekKey = store.currentWeekKey
         let idx = weeks.firstIndex(where: { $0.key == week.key })
         let total = weeks.count
         let remaining = idx.map { max(0, total - ($0 + 1)) } ?? 0
@@ -84,9 +85,9 @@ struct WeekPlannerView: View {
             // Horizontal Week Capsule Strip
             ScrollViewReader { proxy in
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
+                    LazyHStack(spacing: 6) {
                         ForEach(weeks) { item in
-                            weekCapsule(item, isSelected: item.key == week.key, isCurrent: item.key == store.currentWeekKey)
+                            weekCapsule(item, isSelected: item.key == week.key, currentWeekKey: currentWeekKey)
                                 .id(item.key)
                         }
                     }
@@ -154,10 +155,11 @@ struct WeekPlannerView: View {
         .healthCard(padding: 14)
     }
 
-    private func weekCapsule(_ item: PlannerWeekInfo, isSelected: Bool, isCurrent: Bool) -> some View {
+    private func weekCapsule(_ item: PlannerWeekInfo, isSelected: Bool, currentWeekKey: String) -> some View {
         let hasGoals = !store.weekGoals(for: item.key).isEmpty
         let hasMIT = item.dayKeys.contains { !store.dayMIT(for: $0).isEmpty }
-        let isPast = item.key < store.currentWeekKey
+        let isCurrent = item.key == currentWeekKey
+        let isPast = item.key < currentWeekKey
 
         return Button {
             withAnimation(.easeInOut(duration: 0.18)) {
@@ -259,7 +261,7 @@ struct WeekPlannerView: View {
                 VStack(alignment: .leading, spacing: 7) {
                     if goals.isEmpty {
                         Button("去「半年」页定下 2–5 个大目标 ▸") {
-                            withAnimation { store.activeSegment = .half }
+                            store.activeSegment = .half
                         }
                         .font(.system(size: 12.5, weight: .medium))
                         .foregroundColor(HealthTheme.accent)

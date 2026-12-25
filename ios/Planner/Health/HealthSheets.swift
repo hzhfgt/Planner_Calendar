@@ -7,6 +7,7 @@ import UniformTypeIdentifiers
 
 struct WeightEntrySheet: View {
     @ObservedObject var store: HealthStore
+    let dayKey: String
     @Environment(\.dismiss) private var dismiss
 
     @State private var weightText: String = ""
@@ -25,7 +26,7 @@ struct WeightEntrySheet: View {
                     Text("记录体重")
                         .font(.system(size: 17, weight: .semibold))
                         .foregroundColor(HealthTheme.ink)
-                    Text(HealthDate.shortLabel(forDayKey: store.selectedDateKey, todayKey: store.todayKey) + " · " + store.selectedDateKey)
+                    Text(HealthDate.shortLabel(forDayKey: dayKey, todayKey: store.todayKey) + " · " + dayKey)
                         .font(.system(size: 12))
                         .foregroundColor(HealthTheme.ink3)
                 }
@@ -66,7 +67,7 @@ struct WeightEntrySheet: View {
             Button {
                 guard let value = parsedWeight else { return }
                 Task {
-                    await store.saveWeight(value)
+                    await store.saveWeight(value, forDayKey: dayKey)
                     dismiss()
                 }
             } label: {
@@ -83,7 +84,7 @@ struct WeightEntrySheet: View {
         .padding(20)
         .background(HealthTheme.panel)
         .onAppear {
-            if let existing = store.todayWeightEntry {
+            if let existing = store.weightEntry(forDayKey: dayKey) {
                 weightText = String(format: "%.1f", existing.weightKg)
             } else if let latest = store.latestWeightEntry {
                 weightText = String(format: "%.1f", latest.weightKg)
@@ -119,6 +120,7 @@ struct WeightEntrySheet: View {
 
 struct MealComposerSheet: View {
     @ObservedObject var store: HealthStore
+    let dayKey: String
     let onOpenSettings: () -> Void
     @Environment(\.dismiss) private var dismiss
 
@@ -232,7 +234,7 @@ struct MealComposerSheet: View {
                 .padding(16)
             }
             .background(HealthTheme.bg)
-            .navigationTitle("记一餐")
+            .navigationTitle(dayKey == store.todayKey ? "记一餐" : "记一餐 · \(dayKey)")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -351,7 +353,7 @@ struct MealComposerSheet: View {
         let desc = descriptionText
         dismiss()
         Task {
-            await store.submitMeal(image: image, description: desc, manualCalories: manual)
+            await store.submitMeal(image: image, description: desc, manualCalories: manual, forDayKey: dayKey)
         }
     }
 }

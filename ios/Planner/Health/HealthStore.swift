@@ -5,7 +5,7 @@ import UIKit
 @MainActor
 final class HealthStore: ObservableObject {
     @Published private(set) var data: HealthData = .empty
-    @Published var selectedDateKey: String = HealthDate.dayKey(from: Date())
+    @Published private(set) var selectedDateKey: String = HealthDate.dayKey(from: Date())
     @Published var weightRange: WeightTimeRange = .days30
     @Published private(set) var stepsByDay: [String: Int] = [:]
     @Published private(set) var healthKitState: HealthKitAuthState = .notDetermined
@@ -59,8 +59,8 @@ final class HealthStore: ObservableObject {
             .sorted { $0.createdAt > $1.createdAt }
     }
 
-    var todayWeightEntry: WeightEntry? {
-        data.weights.first { $0.dateKey == selectedDateKey }
+    func weightEntry(forDayKey dayKey: String) -> WeightEntry? {
+        data.weights.first { $0.dateKey == dayKey }
     }
 
     var latestWeightEntry: WeightEntry? {
@@ -129,26 +129,19 @@ final class HealthStore: ObservableObject {
         loadTask = nil
     }
 
-    func handleForegroundRefresh() async {
-        // Never sync/persist steps before disk data has been loaded (TabView registers
-        // didBecomeActive before the Health tab's .task runs on cold launch).
-        guard hasLoadedFromDisk else { return }
-        let nowKey = todayKey
-        if selectedDateKey > nowKey {
-            selectedDateKey = nowKey
-        }
-        await syncSteps(requestPermission: false)
-    }
-
     func shiftSelectedDay(by offset: Int) {
         guard let next = HealthDate.addDays(offset, toDayKey: selectedDateKey) else { return }
         if next > todayKey { return }
         selectedDateKey = next
-        Task { await refreshStepsForSelectedDay() }
+        Task { await refreshSteps(forDayKey: next) }
     }
 
     func jumpToToday() {
-        selectedDateKey = todayKey
+        let today = todayKey
+        if selectedDateKey != today {
+            selectedDateKey = today
+        }
+        guard hasLoadedFromDisk else { return }
         Task { await syncSteps(requestPermission: false) }
     }
 
@@ -169,15 +162,12 @@ final class HealthStore: ObservableObject {
             healthKitState = await stepsService.requestAuthorization()
         }
         do {
-            let recent = try await stepsService.fetchRecentSteps(days: 7)
-            var merged = stepsByDay
-            for (day, steps) in recent {
-                merged[day] = steps
+            var recent = try await stepsService.fetchRecentSteps(days: 7)
+            let dayKey = selectedDateKey
+            if recent[dayKey] == nil {
+                recent[dayKey] = try await stepsService.fetchSteps(forDayKey: dayKey)
             }
-            if !recent.keys.contains(selectedDateKey) {
-                let single = try await stepsService.fetchSteps(forDayKey: selectedDateKey)
-                merged[selectedDateKey] = single
-            }
+            let merged = stepsByDay.merging(recent) { _, new in new }
             stepsByDay = merged
             if data.cachedSteps != merged {
                 var updated = data
@@ -189,14 +179,14 @@ final class HealthStore: ObservableObject {
         }
     }
 
-    private func refreshStepsForSelectedDay() async {
+    private func refreshSteps(forDayKey dayKey: String) async {
         guard hasLoadedFromDisk, stepsService.isAvailable else { return }
         do {
-            let steps = try await stepsService.fetchSteps(forDayKey: selectedDateKey)
-            stepsByDay[selectedDateKey] = steps
-            if data.cachedSteps[selectedDateKey] != steps {
+            let steps = try await stepsService.fetchSteps(forDayKey: dayKey)
+            stepsByDay[dayKey] = steps
+            if data.cachedSteps[dayKey] != steps {
                 var updated = data
-                updated.cachedSteps[selectedDateKey] = steps
+                updated.cachedSteps[dayKey] = steps
                 await persist(updated, silent: true)
             }
         } catch {}
@@ -204,16 +194,15 @@ final class HealthStore: ObservableObject {
 
     // MARK: - Weight
 
-    func saveWeight(_ weightKg: Double, forDayKey dayKey: String? = nil) async {
-        let targetKey = dayKey ?? selectedDateKey
+    func saveWeight(_ weightKg: Double, forDayKey dayKey: String) async {
         let rounded = (weightKg * 10).rounded() / 10
         guard rounded >= 20, rounded <= 400 else {
             bannerError = "请输入合理范围内的体重（20 – 400 kg）。"
             return
         }
         var next = data
-        let entry = WeightEntry(dateKey: targetKey, weightKg: rounded, updatedAt: Date())
-        if let idx = next.weights.firstIndex(where: { $0.dateKey == targetKey }) {
+        let entry = WeightEntry(dateKey: dayKey, weightKg: rounded, updatedAt: Date())
+        if let idx = next.weights.firstIndex(where: { $0.dateKey == dayKey }) {
             next.weights[idx] = entry
         } else {
             next.weights.append(entry)
@@ -233,7 +222,7 @@ final class HealthStore: ObservableObject {
 
     // MARK: - Meals & AI
 
-    func submitMeal(image: UIImage?, description: String, manualCalories: Int? = nil) async {
+    func submitMeal(image: UIImage?, description: String, manualCalories: Int? = nil, forDayKey dayKey: String) async {
         let cleanDesc = description.trimmingCharacters(in: .whitespacesAndNewlines)
         guard image != nil || !cleanDesc.isEmpty else { return }
 
@@ -251,7 +240,7 @@ final class HealthStore: ObservableObject {
             initialTitle = cleanDesc.isEmpty ? "餐食记录" : String(cleanDesc.prefix(16))
             let meal = MealEntry(
                 id: mealId,
-                dateKey: selectedDateKey,
+                dateKey: dayKey,
                 createdAt: Date(),
                 photoFilename: photoFilename,
                 userDescription: cleanDesc,
@@ -270,7 +259,7 @@ final class HealthStore: ObservableObject {
         initialTitle = cleanDesc.isEmpty ? "正在识别餐食…" : String(cleanDesc.prefix(16))
         let placeholder = MealEntry(
             id: mealId,
-            dateKey: selectedDateKey,
+            dateKey: dayKey,
             createdAt: Date(),
             photoFilename: photoFilename,
             userDescription: cleanDesc,

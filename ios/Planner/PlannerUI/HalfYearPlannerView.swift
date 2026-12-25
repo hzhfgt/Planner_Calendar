@@ -229,6 +229,7 @@ struct HalfYearPlannerView: View {
 
     private func panoramicWeeksCard(half: PlannerHalfYear, weeks: [PlannerWeekInfo]) -> some View {
         let months = Array((half.half * 6 + 1)...(half.half * 6 + 6))
+        let currentWeekKey = store.currentWeekKey
 
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
@@ -241,7 +242,7 @@ struct HalfYearPlannerView: View {
                     .foregroundColor(HealthTheme.ink3)
             }
 
-            VStack(alignment: .leading, spacing: 14) {
+            LazyVStack(alignment: .leading, spacing: 14) {
                 ForEach(months, id: \.self) { month in
                     let monthWeeks = weeks.filter { $0.month == month }
                     if !monthWeeks.isEmpty {
@@ -266,7 +267,7 @@ struct HalfYearPlannerView: View {
 
                             VStack(spacing: 6) {
                                 ForEach(monthWeeks) { week in
-                                    panoramicWeekRow(week)
+                                    panoramicWeekRow(week, currentWeekKey: currentWeekKey)
                                 }
                             }
                         }
@@ -277,9 +278,9 @@ struct HalfYearPlannerView: View {
         .healthCard(padding: 15)
     }
 
-    private func panoramicWeekRow(_ week: PlannerWeekInfo) -> some View {
-        let isCurrent = week.key == store.currentWeekKey
-        let isFuture = week.key > store.currentWeekKey
+    private func panoramicWeekRow(_ week: PlannerWeekInfo, currentWeekKey: String) -> some View {
+        let isCurrent = week.key == currentWeekKey
+        let isFuture = week.key > currentWeekKey
         let goals = store.weekGoals(for: week.key)
         let doneCount = goals.filter(\.done).count
         let mitFlags = week.dayKeys.map { !store.dayMIT(for: $0).isEmpty }

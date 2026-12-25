@@ -57,6 +57,19 @@ private enum PlannerNativeDataTests {
         check(half.shifted(by: 1) == PlannerHalfYear(year: 2027, half: 0), "half-year forward rollover")
         check(half.shifted(by: -2) == PlannerHalfYear(year: 2025, half: 1), "half-year backward shift")
 
+        var weekCache = PlannerHalfWeekCache()
+        check(weekCache.weeks(for: half, calendar: cal) == weeks, "initial week strip matches half-year")
+        check(weekCache.weeks(for: half, calendar: cal) == weeks, "switching views preserves week dates")
+        let pacific = PlannerCalendar.gregorian(timeZone: TimeZone(identifier: "America/Los_Angeles")!)
+        let localWeeks = weekCache.weeks(for: half, calendar: pacific)
+        check(localWeeks == half.weeks(calendar: pacific) && localWeeks.first?.monday != weeks.first?.monday,
+              "time zone change refreshes absolute week dates")
+        for offset in [1, 2, 0] {
+            let shifted = half.shifted(by: offset)
+            check(weekCache.weeks(for: shifted, calendar: pacific) == shifted.weeks(calendar: pacific),
+                  "switching half-years refreshes the week strip")
+        }
+
         // 3. Recurring habits engine (daily, weekdays, weekly, monthly short-month, multi-phase interval)
         decoded.recurringTodos = [
             .init(id: "r-daily", text: "喝药", frequency: .daily, start: "2026-11-01"),

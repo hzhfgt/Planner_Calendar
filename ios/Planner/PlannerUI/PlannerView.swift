@@ -311,42 +311,41 @@ struct PlannerHomeView: View {
                 .clipShape(Capsule())
                 .overlay(Capsule().stroke(HealthTheme.line, lineWidth: 1))
                 .onTapGesture {
-                    withAnimation(.easeInOut(duration: 0.2)) {
-                        store.activeSegment = .half
-                    }
+                    store.activeSegment = .half
                 }
             }
 
             // 3-Segment Control: 今日 | 周规划 | 半年
-            HStack(spacing: 3) {
+            HStack(spacing: 0) {
                 ForEach(PlannerSegment.allCases) { segment in
                     let selected = store.activeSegment == segment
                     Button {
-                        withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) {
-                            store.activeSegment = segment
-                        }
+                        guard store.activeSegment != segment else { return }
+                        store.activeSegment = segment
                     } label: {
                         Text(segment.rawValue)
                             .font(.system(size: 13.5, weight: selected ? .semibold : .medium))
                             .foregroundColor(selected ? HealthTheme.ink : HealthTheme.ink2)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 7)
+                            .frame(maxWidth: .infinity, minHeight: 44)
                             .background {
                                 if selected {
                                     RoundedRectangle(cornerRadius: 9, style: .continuous)
                                         .fill(HealthTheme.panel)
                                         .shadow(color: .black.opacity(0.06), radius: 3, y: 1)
                                         .matchedGeometryEffect(id: "plannerSegment", in: segmentNamespace)
+                                        .padding(3)
+                                        .allowsHitTesting(false)
                                 }
                             }
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(selected ? .isSelected : [])
                 }
             }
-            .padding(3)
             .background(HealthTheme.line)
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .animation(.easeOut(duration: 0.16), value: store.activeSegment)
         }
     }
 

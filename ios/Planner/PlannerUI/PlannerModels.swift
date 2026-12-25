@@ -387,6 +387,20 @@ struct PlannerWeekInfo: Equatable, Identifiable {
     var id: String { key }
 }
 
+// Cache dates only. Goals and completion state always come from the live plan.
+struct PlannerHalfWeekCache {
+    private var entry: (half: PlannerHalfYear, calendar: Calendar, weeks: [PlannerWeekInfo])?
+
+    mutating func weeks(for half: PlannerHalfYear, calendar: Calendar = PlannerCalendar.gregorian()) -> [PlannerWeekInfo] {
+        if let entry, entry.half == half, entry.calendar == calendar {
+            return entry.weeks
+        }
+        let weeks = half.weeks(calendar: calendar)
+        entry = (half, calendar, weeks)
+        return weeks
+    }
+}
+
 enum PlannerCalendar {
     static let weekdayChars = ["一", "二", "三", "四", "五", "六", "日"]
 

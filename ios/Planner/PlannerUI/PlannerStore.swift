@@ -42,6 +42,8 @@ final class PlannerStore: ObservableObject {
     private var saveTail: Task<Void, Never>?
     private var toastTask: Task<Void, Never>?
     private var clockTask: Task<Void, Never>?
+    private var currentWeeksCache = PlannerHalfWeekCache()
+    private var otherWeeksCache = PlannerHalfWeekCache()
 
     private static let encoder: JSONEncoder = {
         let encoder = JSONEncoder()
@@ -81,8 +83,9 @@ final class PlannerStore: ObservableObject {
     }
 
     var currentWeekInfo: PlannerWeekInfo {
-        PlannerCalendar.weekInfo(forKey: currentWeekKey)
-            ?? currentHalfYear.weeks().first!
+        let key = currentWeekKey
+        let weeks = currentHalfWeeks
+        return weeks.first { $0.key == key } ?? PlannerCalendar.weekInfo(forKey: key) ?? weeks.first!
     }
 
     var currentHalfYear: PlannerHalfYear {
@@ -93,16 +96,18 @@ final class PlannerStore: ObservableObject {
         PlannerCalendar.halfYear(for: now, offset: halfOffset)
     }
 
+    private var currentHalfWeeks: [PlannerWeekInfo] {
+        currentWeeksCache.weeks(for: currentHalfYear)
+    }
+
     var viewedHalfWeeks: [PlannerWeekInfo] {
-        viewedHalfYear.weeks()
+        halfOffset == 0 ? currentHalfWeeks : otherWeeksCache.weeks(for: viewedHalfYear)
     }
 
     var selectedWeekInfo: PlannerWeekInfo {
-        if let info = PlannerCalendar.weekInfo(forKey: selectedWeekKey) {
-            return info
-        }
-        return PlannerCalendar.weekInfo(forKey: currentWeekKey)
-            ?? currentHalfYear.weeks().first!
+        viewedHalfWeeks.first { $0.key == selectedWeekKey }
+            ?? PlannerCalendar.weekInfo(forKey: selectedWeekKey)
+            ?? currentWeekInfo
     }
 
     var isViewingCurrentWeek: Bool {
@@ -119,8 +124,9 @@ final class PlannerStore: ObservableObject {
 
     /// Position of the current week inside the current half-year (1-based)
     var currentHalfWeekPosition: (index: Int, total: Int, remaining: Int) {
-        let weeks = currentHalfYear.weeks()
-        let idx = weeks.firstIndex(where: { $0.key == currentWeekKey }) ?? 0
+        let weeks = currentHalfWeeks
+        let key = currentWeekKey
+        let idx = weeks.firstIndex(where: { $0.key == key }) ?? 0
         let pos = idx + 1
         return (pos, weeks.count, max(0, weeks.count - pos))
     }
@@ -337,9 +343,7 @@ final class PlannerStore: ObservableObject {
             halfOffset = (targetHalf.year - cur.year) * 2 + (targetHalf.half - cur.half)
         }
         if switchToWeekTab {
-            withAnimation(.easeInOut(duration: 0.2)) {
-                activeSegment = .week
-            }
+            activeSegment = .week
         }
     }
 
@@ -368,10 +372,8 @@ final class PlannerStore: ObservableObject {
 
     func openCurrentWeekTodos() {
         now = Date()
-        withAnimation(.easeInOut(duration: 0.2)) {
-            activeSegment = .today
-            todoScope = .week
-        }
+        activeSegment = .today
+        todoScope = .week
         weekTodoScrollTrigger = UUID()
     }
 

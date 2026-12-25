@@ -11,6 +11,66 @@ final class PlannerUITests: XCTestCase {
     }
 
     @MainActor
+    func testPlannerSegmentsRespondAcrossTheirFullWidth() {
+        let app = XCUIApplication()
+        app.launch()
+        XCTAssertTrue(app.buttons["今日"].waitForExistence(timeout: 10))
+
+        for (name, destination, dx) in [
+            ("周规划", "下一周", -36), ("半年", "添加半年目标", -36), ("今日", "新增本周待办", -36),
+            ("半年", "添加半年目标", 36), ("周规划", "下一周", 36), ("今日", "新增本周待办", 36)
+        ] {
+            let segment = app.buttons.matching(identifier: name).firstMatch
+            XCTAssertGreaterThanOrEqual(segment.frame.height.rounded(), 44)
+            // Tap the empty area beside the title, not the glyphs.
+            segment.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                .withOffset(CGVector(dx: dx, dy: 0)).tap()
+            XCTAssertTrue(app.buttons[destination].waitForExistence(timeout: 2), name)
+            XCTAssertTrue(segment.isSelected, name)
+        }
+    }
+
+    @MainActor
+    func testHealthReturnsToTodayOnReopen() {
+        let app = XCUIApplication()
+        app.launch()
+        app.tabBars.buttons["健康"].tap()
+        let decline = app.buttons["UIA.Health.DoNotAllow.Button"]
+        if decline.waitForExistence(timeout: 3) {
+            decline.tap()
+        }
+        XCTAssertTrue(app.staticTexts["今日饮食"].waitForExistence(timeout: 10))
+        app.buttons["前一天"].tap()
+        XCTAssertTrue(app.staticTexts["当日饮食"].waitForExistence(timeout: 2))
+
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        XCTAssertTrue(app.staticTexts["今日饮食"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.buttons["后一天"].isEnabled)
+
+        // The tab may be offscreen when the new session begins.
+        app.buttons["前一天"].tap()
+        app.tabBars.buttons["规划"].tap()
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        let healthTab = app.tabBars.buttons["健康"]
+        XCTAssertTrue(healthTab.wait(for: \.isHittable, toEqual: true, timeout: 3))
+        healthTab.tap()
+        XCTAssertTrue(app.staticTexts["今日饮食"].waitForExistence(timeout: 3))
+
+        // Reset the dashboard, not the date of an unfinished entry.
+        app.buttons["前一天"].tap()
+        app.buttons["healthLogWeightButton"].tap()
+        let yesterday = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "昨天 · ")).firstMatch
+        XCTAssertTrue(yesterday.waitForExistence(timeout: 3))
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        XCTAssertTrue(yesterday.waitForExistence(timeout: 3))
+        app.buttons["取消"].tap()
+        XCTAssertTrue(app.staticTexts["今日饮食"].waitForExistence(timeout: 3))
+    }
+
+    @MainActor
     func testInstalledGoalWidgetStack() throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["PLANNER_WIDGET_STACK_TEST"] == "1",
                           "Opt in on a simulator with the prepared Today / Week / Half stack.")

@@ -141,10 +141,8 @@ struct TodayPlannerView: View {
                 Spacer()
 
                 Button {
-                    withAnimation(.easeInOut(duration: 0.2)) {
-                        store.jumpToCurrentWeek()
-                        store.activeSegment = .week
-                    }
+                    store.jumpToCurrentWeek()
+                    store.activeSegment = .week
                 } label: {
                     HStack(spacing: 2) {
                         Text(weekGoals.isEmpty ? "去设定" : "周规划")
@@ -163,10 +161,8 @@ struct TodayPlannerView: View {
 
             if weekGoals.isEmpty {
                 Button {
-                    withAnimation(.easeInOut(duration: 0.2)) {
-                        store.jumpToCurrentWeek()
-                        store.activeSegment = .week
-                    }
+                    store.jumpToCurrentWeek()
+                    store.activeSegment = .week
                 } label: {
                     HStack {
                         Text("本周尚未定目标，点右上角去周规划写下关键目标")
@@ -503,7 +499,7 @@ struct TodayPlannerView: View {
                 }
                 .buttonStyle(.plain)
             } else {
-                VStack(spacing: 2) {
+                LazyVStack(spacing: 2) {
                     ForEach(activeItems) { item in
                         todoRow(item, isLong: store.todoScope == .long)
                     }

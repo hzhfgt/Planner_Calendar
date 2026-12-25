@@ -7,10 +7,16 @@ struct WeekGoalRows: View {
     let edit: (PlannerData.TaskItem) -> Void
 
     var body: some View {
-        ForEach(store.weekGoals(for: key)) { goal in
+        let goals = store.weekGoals(for: key)
+        ForEach(goals) { goal in
             PlannerTaskRow(item: goal, check: showsCheckbox ? {
                 store.toggleWeekGoal(id: goal.id, weekKey: key)
             } : nil, edit: { edit(goal) })
+            .overlay(alignment: .bottom) {
+                if !showsCheckbox && goal.id != goals.last?.id {
+                    Divider().padding(.leading, 20)
+                }
+            }
             .plannerRow(inset: showsCheckbox ? 15 : 20)
         }
         .onMove { store.moveWeekGoals(weekKey: key, from: $0, to: $1) }

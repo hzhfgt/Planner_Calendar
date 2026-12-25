@@ -322,15 +322,23 @@ struct PlannerTaskRow: View {
                     .accessibilityHint(item.text)
             }
             Button(action: edit) {
-                Text(item.text)
-                    .font(.body)
-                    .foregroundStyle(item.done || muted ? HealthTheme.ink2 : HealthTheme.ink)
-                    .strikethrough(item.done)
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.vertical, 8)
-                    .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
-                    .contentShape(Rectangle())
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    if check == nil {
+                        Text("•").bold().fixedSize()
+                            .foregroundStyle(item.done ? HealthTheme.ink3 : HealthTheme.olive)
+                            .frame(width: 10)
+                            .accessibilityHidden(true)
+                    }
+                    Text(item.text)
+                        .foregroundStyle(item.done || muted ? HealthTheme.ink2 : HealthTheme.ink)
+                        .strikethrough(item.done)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .font(.body)
+                .padding(.vertical, check == nil ? 11 : 8)
+                .frame(maxWidth: .infinity, minHeight: check == nil ? 44 : 40, alignment: .leading)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityValue(check == nil ? (item.done ? "已完成" : "未完成") : "")

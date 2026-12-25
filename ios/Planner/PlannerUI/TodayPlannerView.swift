@@ -51,7 +51,8 @@ struct TodayPlannerView: View {
     }
 
     private var focus: some View {
-        VStack(alignment: .leading, spacing: 1) {
+        let todayFocus = store.todayMIT.trimmingCharacters(in: .whitespacesAndNewlines)
+        return VStack(alignment: .leading, spacing: 1) {
             HStack(spacing: 6) {
                 Image(systemName: "sun.max")
                 Text("今日焦点").bold()
@@ -67,15 +68,24 @@ struct TodayPlannerView: View {
             .font(.subheadline)
             .foregroundStyle(HealthTheme.accent)
             Button { showFocus = true } label: {
-                Text(store.todayMIT.isEmpty ? "今天最重要的事" : store.todayMIT)
-                    .font(.title2.bold()).multilineTextAlignment(.leading)
-                    .foregroundStyle(store.todayMIT.isEmpty ? HealthTheme.ink2 : HealthTheme.ink)
-                    .frame(maxWidth: .infinity, minHeight: 38, alignment: .leading)
-                    .contentShape(Rectangle())
+                Group {
+                    if todayFocus.isEmpty {
+                        HStack(spacing: 6) {
+                            Image(systemName: "pencil").accessibilityHidden(true)
+                            Text("轻点设定今日焦点")
+                        }
+                        .font(.callout).foregroundStyle(HealthTheme.accent)
+                    } else {
+                        Text(todayFocus).font(.title2.bold()).foregroundStyle(HealthTheme.ink)
+                    }
+                }
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
         }
-        .padding(.horizontal, 20).padding(.top, 6).padding(.bottom, 15)
+        .padding(.horizontal, 20).padding(.top, 6).padding(.bottom, 9)
         .background(Color(red: 0.929, green: 0.961, blue: 0.937))
     }
 

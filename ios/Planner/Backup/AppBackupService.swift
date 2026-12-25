@@ -5,6 +5,7 @@ enum AppBackupError: LocalizedError, Equatable {
     case fileTooLarge
     case unsupportedVersion(Int)
     case emptyBackup
+    case stalePreview
 
     var errorDescription: String? {
         switch self {
@@ -16,6 +17,8 @@ enum AppBackupError: LocalizedError, Equatable {
             return "该备份文件版本（v\(version)）高于当前 App 支持的版本，请先更新 App。"
         case .emptyBackup:
             return "备份压缩包中未找到规划或健康数据。"
+        case .stalePreview:
+            return "预览后本地记录已变更，请重新选择备份以更新合并预览。"
         }
     }
 }
@@ -85,6 +88,8 @@ struct HealthMergeSummary: Equatable {
 struct AppBackupMergePlan: Equatable {
     let kind: AppBackupKind
     let exportedAt: Date?
+    let originalPlanner: PlannerData?
+    let originalHealth: HealthData?
     let mergedPlanner: PlannerData?
     let mergedHealth: HealthData?
     /// Only photos referenced by merged meals that are not already present on disk.
@@ -410,6 +415,8 @@ enum AppBackupService {
         return AppBackupMergePlan(
             kind: payload.kind,
             exportedAt: payload.exportedAt,
+            originalPlanner: mergedPlanner == nil ? nil : currentPlanner,
+            originalHealth: mergedHealth == nil ? nil : currentHealth,
             mergedPlanner: mergedPlanner,
             mergedHealth: mergedHealth,
             photosToWrite: photosToWrite,
@@ -517,14 +524,19 @@ enum AppBackupService {
             return true
         }
 
-        // 4. Weekly todos
+        // 4. Keep the v1 buckets, including historical items, and carry over
+        // cross-week drag order using the IDs actually assigned by the merge.
+        let localTodos = Dictionary(uniqueKeysWithValues: (out.todosWeek.values.flatMap { $0 } + out.todosLong).map { ($0.id, $0.text) })
+        var addedIDs: [String: String] = [:]
         for weekKey in cleanIncoming.todosWeek.keys.sorted() {
             let incomingList = cleanIncoming.todosWeek[weekKey] ?? []
             guard !incomingList.isEmpty else { continue }
             var localList = out.todosWeek[weekKey] ?? []
             var bucketIds = Set(localList.map(\.id))
             for item in incomingList {
+                if localTodos[item.id] == item.text { continue }
                 if appendTodo(item, bucketTag: "w:\(weekKey)", to: &localList, bucketIds: &bucketIds) {
+                    addedIDs[item.id] = localList.last?.id
                     summary.addedWeekTodos += 1
                 }
             }
@@ -533,9 +545,13 @@ enum AppBackupService {
             }
         }
 
+        out.prepareRecentTodos(at: now, calendar: calendar)
+        out.recentOrder?.append(contentsOf: (cleanIncoming.recentOrder ?? []).compactMap { addedIDs[$0] })
+
         // 5. Long-term todos
         var longIds = Set(out.todosLong.map(\.id))
         for item in cleanIncoming.todosLong {
+            if localTodos[item.id] == item.text { continue }
             if appendTodo(item, bucketTag: "l", to: &out.todosLong, bucketIds: &longIds) {
                 summary.addedLongTodos += 1
             }

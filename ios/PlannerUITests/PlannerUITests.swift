@@ -11,22 +11,17 @@ final class PlannerUITests: XCTestCase {
     }
 
     @MainActor
-    func testPlannerSegmentsRespondAcrossTheirFullWidth() {
+    func testNativePlannerRowsRespondAcrossTheirFullWidth() {
         let app = XCUIApplication()
         app.launch()
-        XCTAssertTrue(app.buttons["今日"].waitForExistence(timeout: 10))
-
-        for (name, destination, dx) in [
-            ("周规划", "下一周", -36), ("半年", "添加半年目标", -36), ("今日", "新增本周待办", -36),
-            ("半年", "添加半年目标", 36), ("周规划", "下一周", 36), ("今日", "新增本周待办", 36)
-        ] {
-            let segment = app.buttons.matching(identifier: name).firstMatch
-            XCTAssertGreaterThanOrEqual(segment.frame.height.rounded(), 44)
+        for (name, destination) in [("今日例行", "往日例行"), ("近期待办", "待办历史")] {
+            let row = app.buttons[name].firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 5))
+            XCTAssertGreaterThanOrEqual(row.frame.height.rounded(), 44)
             // Tap the empty area beside the title, not the glyphs.
-            segment.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-                .withOffset(CGVector(dx: dx, dy: 0)).tap()
-            XCTAssertTrue(app.buttons[destination].waitForExistence(timeout: 2), name)
-            XCTAssertTrue(segment.isSelected, name)
+            row.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+            XCTAssertTrue(app.buttons[destination].waitForExistence(timeout: 3), name)
+            app.navigationBars.buttons.firstMatch.tap()
         }
     }
 
@@ -68,6 +63,131 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(yesterday.waitForExistence(timeout: 3))
         app.buttons["取消"].tap()
         XCTAssertTrue(app.staticTexts["今日饮食"].waitForExistence(timeout: 3))
+    }
+
+    @MainActor
+    func testNativePlannerRoutes() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+        app.launch()
+        func tap(_ id: String) {
+            let button = app.buttons[id].firstMatch
+            XCTAssertTrue(button.waitForExistence(timeout: 5), id)
+            button.tap()
+        }
+        func back() { app.navigationBars.buttons.firstMatch.tap() }
+        let home = app.textFields["todoInput"]
+        XCTAssertTrue(home.waitForExistence(timeout: 8))
+        tap("近期待办")
+        tap("待办历史")
+        XCTAssertTrue(app.segmentedControls.buttons["已淡出"].waitForExistence(timeout: 4))
+        back()
+        back()
+        XCTAssertTrue(home.waitForExistence(timeout: 4))
+        tap("本周目标")
+        tap("新增周目标")
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS '从长期待办移入'")).firstMatch.waitForExistence(timeout: 4))
+        tap("取消")
+        tap("首页")
+        XCTAssertTrue(home.waitForExistence(timeout: 4))
+        tap("更多")
+        tap("周全景与复盘")
+        let week = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'overview-'")).firstMatch
+        XCTAssertTrue(week.waitForExistence(timeout: 4))
+        week.tap()
+        XCTAssertTrue(app.buttons["新增周目标"].waitForExistence(timeout: 4))
+        tap("周全景")
+        XCTAssertTrue(week.waitForExistence(timeout: 4))
+        back()
+        XCTAssertTrue(home.waitForExistence(timeout: 4))
+        tap("更多")
+        tap("半年目标")
+        XCTAssertTrue(app.buttons["前半年"].waitForExistence(timeout: 4))
+        XCTAssertFalse(app.buttons["周全景与复盘"].exists)
+        back()
+        app.tabBars.buttons["健康"].tap()
+        tap("健康趋势")
+        XCTAssertTrue(app.staticTexts["体重趋势"].waitForExistence(timeout: 4))
+    }
+
+    @MainActor
+    func testNativeCaptureAndPromote() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+        app.launch()
+        let name = "Task" + String(UUID().uuidString.prefix(5))
+        func tap(_ title: String) {
+            let element = app.buttons[title].firstMatch
+            XCTAssertTrue(element.waitForExistence(timeout: 5), title)
+            element.tap()
+        }
+        let input = app.textFields["todoInput"]
+        XCTAssertTrue(input.waitForExistence(timeout: 8))
+        app.segmentedControls.buttons["长期"].tap()
+        input.tap()
+        input.typeText(name + "\n")
+        XCTAssertTrue(app.segmentedControls.buttons["近期"].isSelected)
+        tap("本周目标")
+        tap("新增周目标")
+        tap(name)
+        tap("添加")
+        XCTAssertTrue(app.buttons[name].waitForExistence(timeout: 4))
+        app.terminate()
+        app.launch()
+        tap(name)
+        tap("移入长期待办")
+        tap("更多")
+        tap("长期待办")
+        XCTAssertTrue(app.buttons[name].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label == %@", name)).count, 1)
+        tap(name)
+        tap("移入近期待办")
+        app.navigationBars.buttons.firstMatch.tap()
+        tap(name)
+        tap("删除待办")
+        tap("删除")
+    }
+
+    @MainActor
+    func testNativeDragAndRestore() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+        app.launch()
+        let prefix = "Drag" + UUID().uuidString.prefix(5)
+        func tap(_ title: String) {
+            let button = app.buttons[title].firstMatch
+            XCTAssertTrue(button.waitForExistence(timeout: 5), title)
+            button.tap()
+        }
+        tap("近期待办")
+        let input = app.textFields["todoInput"]
+        XCTAssertTrue(input.waitForExistence(timeout: 5))
+        input.tap()
+        input.typeText(prefix + "A\n")
+        input.typeText(prefix + "B\n")
+        let a = app.buttons[prefix + "A"]
+        let b = app.buttons[prefix + "B"]
+        XCTAssertTrue(b.waitForExistence(timeout: 5))
+        XCTAssertLessThan(b.frame.midY, a.frame.midY)
+        func position(x: CGFloat, row: XCUIElement) -> XCUICoordinate {
+            app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: row.frame.midY / app.frame.height))
+        }
+        position(x: 0.93, row: b).press(forDuration: 0.6, thenDragTo: position(x: 0.93, row: a))
+        XCTAssertLessThan(a.frame.midY, b.frame.midY)
+        position(x: 0.08, row: a).tap()
+        XCTAssertFalse(a.exists)
+        tap("待办历史")
+        tap("已完成")
+        let archived = app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", prefix + "A")).firstMatch
+        XCTAssertTrue(archived.waitForExistence(timeout: 4))
+        archived.tap()
+        tap("取回到近期 · 重新保留 7 天")
+        app.navigationBars.buttons.firstMatch.tap()
+        for name in [prefix + "A", prefix + "B"] {
+            tap(name)
+            tap("删除待办")
+            tap("删除")
+        }
     }
 
     @MainActor

@@ -1,206 +1,91 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-// MARK: - Shared Sheet Requests
-
-struct DayMITEditRequest: Identifiable, Equatable {
-    let dayKey: String
-    let weekKey: String
-    var id: String { dayKey }
+enum PlannerRoute: Hashable {
+    case week(String?)
+    case panorama, half, habits, pastHabits, history, backup
+    case todos(TodoList)
 }
-
-struct HabitHistoryRequest: Identifiable, Equatable {
-    let dayKey: String
-    var id: String { dayKey }
-}
-
-struct AssignGoalToDayRequest: Identifiable, Equatable {
-    let goalId: String
-    let goalText: String
-    let weekKey: String
-    var id: String { "\(weekKey):\(goalId)" }
-}
-
-struct HalfGoalEditRequest: Identifiable, Equatable {
-    let goalId: String? // nil = new goal
-    let half: PlannerHalfYear
-    var id: String { goalId ?? "new-\(half.year)-\(half.half)" }
-}
-
-enum TextItemEditTarget: Identifiable, Equatable {
-    case weekGoal(id: String, weekKey: String, text: String)
-    case weekTodo(id: String, text: String)
-    case longTodo(id: String, text: String)
-
-    var id: String {
-        switch self {
-        case .weekGoal(let id, let weekKey, _): return "wg-\(weekKey)-\(id)"
-        case .weekTodo(let id, _): return "wt-\(id)"
-        case .longTodo(let id, _): return "lt-\(id)"
-        }
-    }
-
-    var title: String {
-        switch self {
-        case .weekGoal: return "编辑周目标"
-        case .weekTodo: return "编辑本周待办"
-        case .longTodo: return "编辑长期事项"
-        }
-    }
-
-    var initialText: String {
-        switch self {
-        case .weekGoal(_, _, let text), .weekTodo(_, let text), .longTodo(_, let text):
-            return text
-        }
-    }
-}
-
-enum ReorderListTarget: Identifiable, Equatable {
-    case weekGoals(weekKey: String)
-    case currentWeekTodos
-    case longTodos
-
-    var id: String {
-        switch self {
-        case .weekGoals(let key): return "reorder-wg-\(key)"
-        case .currentWeekTodos: return "reorder-wt"
-        case .longTodos: return "reorder-lt"
-        }
-    }
-
-    var title: String {
-        switch self {
-        case .weekGoals: return "调整周目标顺序"
-        case .currentWeekTodos: return "调整本周待办顺序"
-        case .longTodos: return "调整长期清单顺序"
-        }
-    }
-}
-
-// MARK: - Root Planner Home View
 
 struct PlannerHomeView: View {
     @ObservedObject var store: PlannerStore
     @ObservedObject var backupCoordinator: AppBackupCoordinator
-    @Namespace private var segmentNamespace
-
-    @State private var mitEditRequest: DayMITEditRequest?
-    @State private var assignGoalRequest: AssignGoalToDayRequest?
-    @State private var halfGoalEditRequest: HalfGoalEditRequest?
-    @State private var textEditTarget: TextItemEditTarget?
-    @State private var reorderTarget: ReorderListTarget?
-    @State private var showHabitsManager = false
-    @State private var habitHistoryRequest: HabitHistoryRequest?
-    @State private var showPreviousWeekTodos = false
-
-    @State private var exportDocument: BackupArchiveDocument?
-    @State private var exportFilename: String = "shiguang-backup"
-    @State private var exportedPhotoCount: Int = 0
-    @State private var showExporter = false
-    @State private var showImporter = false
-    @State private var pendingMergePlan: AppBackupMergePlan?
-    @State private var showImportConfirm = false
+    @State private var path: [PlannerRoute] = []
+    @State private var showMore = false
+    @State private var pending: PlannerRoute?
+    @State private var pastHabits = false
 
     var body: some View {
-        ZStack(alignment: .bottom) {
-            HealthTheme.bg.ignoresSafeArea()
-
-            VStack(spacing: 0) {
-                topHeader
-                    .padding(.horizontal, 14)
-                    .padding(.top, 8)
-                    .padding(.bottom, 10)
-                    .background(HealthTheme.bg)
-
-                if let error = store.bannerError {
-                    errorBanner(error)
-                        .padding(.horizontal, 14)
-                        .padding(.bottom, 8)
+        NavigationStack(path: $path) {
+            Group {
+                if store.hasLoadedFromDisk {
+                    TodayPlannerView(store: store, more: { showMore = true }, open: open)
+                } else if let message = store.bannerError {
+                    VStack(spacing: 16) {
+                        Text(message)
+                        Button("重新读取") { Task { await store.loadIfNeeded() } }
+                    }.padding()
+                } else {
+                    ProgressView()
                 }
-
-                Group {
-                    switch store.activeSegment {
-                    case .today:
-                        TodayPlannerView(
-                            store: store,
-                            onEditTodayMIT: {
-                                mitEditRequest = DayMITEditRequest(dayKey: store.todayKey, weekKey: store.currentWeekKey)
-                            },
-                            onEditWeekGoal: { goal, weekKey in
-                                textEditTarget = .weekGoal(id: goal.id, weekKey: weekKey, text: goal.text)
-                            },
-                            onManageHabits: {
-                                showHabitsManager = true
-                            },
-                            onOpenHabitHistory: { dayKey in
-                                habitHistoryRequest = HabitHistoryRequest(dayKey: dayKey)
-                            },
-                            onOpenPreviousWeekTodos: {
-                                showPreviousWeekTodos = true
-                            },
-                            onEditTodo: { target in
-                                textEditTarget = target
-                            },
-                            onReorderTodos: { target in
-                                reorderTarget = target
-                            }
-                        )
-                    case .week:
-                        WeekPlannerView(
-                            store: store,
-                            onEditDayMIT: { dayKey, weekKey in
-                                mitEditRequest = DayMITEditRequest(dayKey: dayKey, weekKey: weekKey)
-                            },
-                            onOpenHabitHistory: { dayKey in
-                                habitHistoryRequest = HabitHistoryRequest(dayKey: dayKey)
-                            },
-                            onAssignGoalToDay: { goal, weekKey in
-                                assignGoalRequest = AssignGoalToDayRequest(goalId: goal.id, goalText: goal.text, weekKey: weekKey)
-                            },
-                            onEditWeekGoal: { goal, weekKey in
-                                textEditTarget = .weekGoal(id: goal.id, weekKey: weekKey, text: goal.text)
-                            },
-                            onReorderWeekGoals: { weekKey in
-                                reorderTarget = .weekGoals(weekKey: weekKey)
-                            }
-                        )
-                    case .half:
-                        HalfYearPlannerView(
-                            store: store,
-                            isBackupBusy: backupCoordinator.isBusy,
-                            onAddHalfGoal: { half in
-                                halfGoalEditRequest = HalfGoalEditRequest(goalId: nil, half: half)
-                            },
-                            onEditHalfGoal: { goal in
-                                halfGoalEditRequest = HalfGoalEditRequest(
-                                    goalId: goal.id,
-                                    half: PlannerHalfYear(year: goal.hy, half: goal.hh)
-                                )
-                            },
-                            onExportBackup: startExport,
-                            onImportBackup: { showImporter = true }
-                        )
-                    }
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-
-            if let toast = store.toastMessage {
-                Text(toast)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundColor(HealthTheme.bg)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 9)
-                    .background(HealthTheme.ink.opacity(0.94))
-                    .clipShape(Capsule())
-                    .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
-                    .padding(.bottom, 16)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            .navigationTitle("首页")
+            .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(for: PlannerRoute.self) { route in
+                switch route {
+                case .week(let key): WeekPlannerView(store: store, weekKey: key)
+                case .panorama: WeekPanorama(store: store)
+                case .half: HalfYearPlannerView(store: store)
+                case .habits: HabitManager(store: store)
+                case .pastHabits: HabitHistorySheet(store: store, initialDayKey: store.yesterdayKey)
+                case .todos(let list): TodoListView(store: store, list: list)
+                case .history: TodoHistoryView(store: store)
+                case .backup: BackupView(backupCoordinator: backupCoordinator)
+                }
             }
         }
+        .disabled(backupCoordinator.isBusy)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if store.hasLoadedFromDisk, let error = store.bannerError {
+                HStack {
+                    Text(error).font(.footnote).foregroundStyle(HealthTheme.danger)
+                    Button("重试") { Task { await store.retrySave() } }
+                }
+                .padding(10).background(.background)
+            }
+        }
+        .overlay(alignment: .bottom) {
+            if let message = store.toastMessage {
+                HStack(spacing: 16) {
+                    Text(message)
+                    if store.undoCompletionID != nil {
+                        Button("撤销") { store.undoCompletion() }.bold().tint(.white)
+                    }
+                }
+                .font(.subheadline).foregroundStyle(.white)
+                .padding(.horizontal, 18).padding(.vertical, 12)
+                .background(HealthTheme.accent, in: Capsule())
+                .allowsHitTesting(store.undoCompletionID != nil)
+                .padding(.bottom, 74)
+                .transition(.opacity)
+            }
+        }
+        .sheet(isPresented: $showMore, onDismiss: {
+            if let pending { open(pending) }
+            pending = nil
+        }) {
+            PlannerMenu(store: store) { route in
+                pending = route
+                showMore = false
+            }
+        }
+        .sheet(isPresented: $pastHabits) {
+            HabitHistorySheet(store: store, initialDayKey: store.yesterdayKey)
+        }
+        .onChange(of: store.weekTodoScrollTrigger) { _ in handleWidget() }
         .task {
             await store.loadIfNeeded()
+            handleWidget()
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
             Task { await store.handleForegroundRefresh() }
@@ -211,29 +96,101 @@ struct PlannerHomeView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
             store.handleBackgroundSync()
         }
-        .sheet(item: $mitEditRequest) { request in
-            DayMITEditorSheet(store: store, dayKey: request.dayKey, weekKey: request.weekKey)
+    }
+
+    private func open(_ route: PlannerRoute) {
+        if route == .pastHabits { pastHabits = true } else { path.append(route) }
+    }
+
+    private func handleWidget() {
+        guard store.weekTodoScrollTrigger != nil, store.hasLoadedFromDisk else { return }
+        pending = nil
+        showMore = false
+        pastHabits = false
+        path = [.todos(.recent)]
+        store.weekTodoScrollTrigger = nil
+    }
+}
+
+private struct PlannerMenu: View {
+    @ObservedObject var store: PlannerStore
+    let open: (PlannerRoute) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section("计划与回顾") {
+                    row("周规划", "square.and.pencil", .week(nil), "第 \(store.currentWeekInfo.weekNumber) 周")
+                    row("周全景与复盘", "calendar", .panorama)
+                    row("半年目标", "mountain.2", .half)
+                }
+                Section("清单与例行") {
+                    row("长期待办", "bookmark", .todos(.long), "\(store.longTodos.count) 项")
+                    row("待办历史", "archivebox", .history, "已淡出 · 已完成")
+                    row("管理例行", "repeat", .habits)
+                    row("往日例行", "clock.arrow.circlepath", .pastHabits)
+                }
+                Section("数据") {
+                    row("数据备份与恢复", "externaldrive", .backup)
+                }
+            }
+            .listStyle(.plain)
+            .navigationTitle("更多").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("关闭") { dismiss() } }
+            }
         }
-        .sheet(item: $assignGoalRequest) { request in
-            AssignToDaySheet(store: store, goalText: request.goalText, weekKey: request.weekKey)
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
+    }
+
+    private func row(_ title: String, _ symbol: String, _ route: PlannerRoute, _ detail: String = "") -> some View {
+        Button { open(route) } label: {
+            HStack(spacing: 12) {
+                Image(systemName: symbol).foregroundStyle(HealthTheme.accent).frame(width: 22)
+                Text(title)
+                Spacer()
+                Text(detail).font(.caption).foregroundStyle(.secondary)
+                Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.secondary)
+            }
+            .frame(minHeight: 48)
+            .contentShape(Rectangle())
         }
-        .sheet(item: $halfGoalEditRequest) { request in
-            HalfGoalEditorSheet(store: store, goalId: request.goalId, half: request.half)
+        .buttonStyle(.plain).plannerRow().accessibilityIdentifier(title)
+    }
+}
+
+struct BackupView: View {
+    @ObservedObject var backupCoordinator: AppBackupCoordinator
+    @State private var notice: String?
+    @State private var previewExport = false
+    @State private var exportDocument: BackupArchiveDocument?
+    @State private var exportFilename: String = "shiguang-backup"
+    @State private var exportedPhotoCount: Int = 0
+    @State private var showExporter = false
+    @State private var showImporter = false
+    @State private var pendingMergePlan: AppBackupMergePlan?
+    @State private var showImportConfirm = false
+
+    var body: some View {
+        List {
+            Section {
+                Button(action: startExport) { Label("导出完整备份", systemImage: "square.and.arrow.up") }
+                Button { showImporter = true } label: { Label("合并导入备份", systemImage: "square.and.arrow.down") }
+            } footer: {
+                Text("备份包含规划、健康记录和餐食照片，不含 API 密钥。可合并导入 ZIP 或旧版 JSON。")
+            }
+            if backupCoordinator.isBusy { ProgressView() }
+            if let notice { Text(notice).font(.subheadline) }
         }
-        .sheet(item: $textEditTarget) { target in
-            EditTextItemSheet(store: store, target: target)
-        }
-        .sheet(item: $reorderTarget) { target in
-            ReorderItemsSheet(store: store, target: target)
-        }
-        .sheet(isPresented: $showHabitsManager) {
-            RecurringHabitsSheet(store: store)
-        }
-        .sheet(item: $habitHistoryRequest) { request in
-            HabitHistorySheet(store: store, initialDayKey: request.dayKey)
-        }
-        .sheet(isPresented: $showPreviousWeekTodos) {
-            PreviousWeekTodosSheet(store: store)
+        .disabled(backupCoordinator.isBusy)
+        .navigationTitle("数据备份与恢复").navigationBarTitleDisplayMode(.inline)
+        .alert("导出完整备份", isPresented: $previewExport) {
+            Button("取消", role: .cancel) { exportDocument = nil }
+            Button("导出") { showExporter = true }
+        } message: {
+            Text("全部规划、健康记录和 \(exportedPhotoCount) 张餐食照片。")
         }
         .fileExporter(
             isPresented: $showExporter,
@@ -242,10 +199,10 @@ struct PlannerHomeView: View {
             defaultFilename: exportFilename
         ) { result in
             if case .failure(let error) = result {
-                store.bannerError = "导出失败：\(error.localizedDescription)"
+                notice = "导出失败：\(error.localizedDescription)"
             } else {
                 let photoSuffix = exportedPhotoCount > 0 ? "（含 \(exportedPhotoCount) 张照片）" : ""
-                store.showToast("全量备份已导出\(photoSuffix)")
+                notice = "全量备份已导出\(photoSuffix)"
             }
         }
         .fileImporter(
@@ -265,9 +222,9 @@ struct PlannerHomeView: View {
                     Task {
                         do {
                             try await backupCoordinator.commitMerge(plan)
-                            store.showToast(plan.completionToast)
+                            notice = plan.completionToast
                         } catch {
-                            store.bannerError = "合并导入失败：\(error.localizedDescription)"
+                            notice = "合并导入失败：\(error.localizedDescription)"
                         }
                     }
                 }
@@ -275,104 +232,6 @@ struct PlannerHomeView: View {
         } message: {
             Text(pendingMergePlan?.previewDescription ?? "合并导入仅补充新增与更新记录，不会删除本地已有数据。")
         }
-    }
-
-    // MARK: - Top Header + 3-Segment Switcher
-
-    private var topHeader: some View {
-        VStack(spacing: 10) {
-            HStack(alignment: .center, spacing: 8) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("规划")
-                        .font(.system(size: 22, weight: .bold))
-                        .foregroundColor(HealthTheme.ink)
-                    Text(headerSubtitle)
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundColor(HealthTheme.ink3)
-                        .monospacedDigit()
-                }
-
-                Spacer()
-
-                let pos = store.currentHalfWeekPosition
-                HStack(spacing: 5) {
-                    Text("W\(PlannerCalendar.isoWeekNumber(of: store.now))")
-                        .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
-                        .foregroundColor(HealthTheme.accent)
-                    Text("·")
-                        .foregroundColor(HealthTheme.ink3)
-                    Text("半年剩 \(pos.remaining) 周")
-                        .font(.system(size: 11.5, weight: .medium))
-                        .foregroundColor(HealthTheme.ink2)
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
-                .background(HealthTheme.panel)
-                .clipShape(Capsule())
-                .overlay(Capsule().stroke(HealthTheme.line, lineWidth: 1))
-                .onTapGesture {
-                    store.activeSegment = .half
-                }
-            }
-
-            // 3-Segment Control: 今日 | 周规划 | 半年
-            HStack(spacing: 0) {
-                ForEach(PlannerSegment.allCases) { segment in
-                    let selected = store.activeSegment == segment
-                    Button {
-                        guard store.activeSegment != segment else { return }
-                        store.activeSegment = segment
-                    } label: {
-                        Text(segment.rawValue)
-                            .font(.system(size: 13.5, weight: selected ? .semibold : .medium))
-                            .foregroundColor(selected ? HealthTheme.ink : HealthTheme.ink2)
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                            .background {
-                                if selected {
-                                    RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                        .fill(HealthTheme.panel)
-                                        .shadow(color: .black.opacity(0.06), radius: 3, y: 1)
-                                        .matchedGeometryEffect(id: "plannerSegment", in: segmentNamespace)
-                                        .padding(3)
-                                        .allowsHitTesting(false)
-                                }
-                            }
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(selected ? .isSelected : [])
-                }
-            }
-            .background(HealthTheme.line)
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .animation(.easeOut(duration: 0.16), value: store.activeSegment)
-        }
-    }
-
-    private var headerSubtitle: String {
-        PlannerCalendar.headerDateLabel(for: store.now)
-    }
-
-    private func errorBanner(_ message: String) -> some View {
-        HStack(spacing: 10) {
-            Text(message)
-                .font(.system(size: 12.5))
-                .foregroundColor(HealthTheme.danger)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            Button("关闭") {
-                store.bannerError = nil
-            }
-            .font(.system(size: 12, weight: .medium))
-            .foregroundColor(HealthTheme.danger)
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .background(HealthTheme.panel)
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .stroke(HealthTheme.danger.opacity(0.3), lineWidth: 1)
-        )
     }
 
     // MARK: - Backup Helpers
@@ -385,9 +244,9 @@ struct PlannerHomeView: View {
                 exportDocument = prepared.document
                 exportFilename = prepared.defaultFilename
                 exportedPhotoCount = prepared.photoCount
-                showExporter = true
+                previewExport = true
             } catch {
-                store.bannerError = "打包全量备份失败：\(error.localizedDescription)"
+                notice = "打包全量备份失败：\(error.localizedDescription)"
             }
         }
     }
@@ -395,7 +254,7 @@ struct PlannerHomeView: View {
     private func handleImportSelection(_ result: Result<[URL], Error>) {
         switch result {
         case .failure(let error):
-            store.bannerError = "未能读取文件：\(error.localizedDescription)"
+            notice = "未能读取文件：\(error.localizedDescription)"
         case .success(let urls):
             guard let url = urls.first else { return }
             Task {
@@ -404,14 +263,12 @@ struct PlannerHomeView: View {
                     pendingMergePlan = plan
                     showImportConfirm = true
                 } catch {
-                    store.bannerError = error.localizedDescription
+                    notice = error.localizedDescription
                 }
             }
         }
     }
 }
-
-// MARK: - Reusable Check Button & Time Progress Bar
 
 struct PlannerCheckCircle: View {
     let done: Bool
@@ -430,7 +287,7 @@ struct PlannerCheckCircle: View {
                         .foregroundColor(.white)
                 }
             }
-            .frame(width: 30, height: 30)
+            .frame(width: 32, height: 40)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -438,31 +295,64 @@ struct PlannerCheckCircle: View {
     }
 }
 
-struct PlannerProgressBar: View {
-    let label: String
-    let percent: Int
-    let fraction: Double
+extension View {
+    func plannerRow(inset: CGFloat = 20) -> some View {
+        listRowInsets(EdgeInsets(top: 0, leading: inset, bottom: 0, trailing: inset))
+            .listRowSeparator(.hidden)
+    }
+
+    func plannerList() -> some View {
+        listStyle(.plain)
+            .environment(\.defaultMinListRowHeight, 0)
+            .navigationBarTitleDisplayMode(.inline)
+            .scrollDismissesKeyboard(.interactively)
+    }
+}
+
+struct PlannerTaskRow: View {
+    let item: PlannerData.TaskItem
+    var muted = false
+    let check: () -> Void
+    let edit: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            HStack {
-                Text(label)
-                    .font(.system(size: 11.5, weight: .medium))
-                    .foregroundColor(HealthTheme.ink3)
-                Spacer()
-                Text("\(percent)%")
-                    .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
-                    .foregroundColor(HealthTheme.ink2)
+        HStack(alignment: .top, spacing: 5) {
+            PlannerCheckCircle(done: item.done, action: check)
+                .accessibilityHint(item.text)
+            Button(action: edit) {
+                Text(item.text)
+                    .font(.body)
+                    .foregroundStyle(item.done || muted ? HealthTheme.ink2 : HealthTheme.ink)
+                    .strikethrough(item.done)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.vertical, 8)
+                    .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+                    .contentShape(Rectangle())
             }
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(HealthTheme.line)
-                    Capsule()
-                        .fill(HealthTheme.accent)
-                        .frame(width: max(0, geo.size.width * CGFloat(fraction)))
+            .buttonStyle(.plain)
+        }
+    }
+}
+
+struct TimeSegments: View {
+    let fraction: Double
+    var count = 7
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(0..<count, id: \.self) { index in
+                GeometryReader { proxy in
+                    let fill = min(1, max(0, fraction * Double(count) - Double(index)))
+                    Capsule().fill(HealthTheme.goldSoft)
+                        .overlay(alignment: .leading) {
+                            Capsule().fill(Color(red: 0.81, green: 0.58, blue: 0.24))
+                                .frame(width: proxy.size.width * fill)
+                        }
                 }
             }
-            .frame(height: 4)
         }
+        .frame(height: 5)
+        .accessibilityHidden(true)
     }
 }

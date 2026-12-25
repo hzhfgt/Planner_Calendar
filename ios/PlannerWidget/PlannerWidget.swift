@@ -38,7 +38,7 @@ struct PlannerTimelineProvider: TimelineProvider {
         } else {
             message = "共享数据不可用，请检查 App Groups 配置"
         }
-        return PlannerWidgetData.timelineDates(from: now).map {
+        return data.refreshDates(from: now).map {
             PlannerEntry(date: $0, summary: data.summary(at: $0), message: message)
         }
     }
@@ -77,7 +77,7 @@ private func goalConfiguration(for period: PlannerWidgetPeriod) -> some WidgetCo
             .widgetURL(period == .todos ? PlannerLink.currentWeekTodos : nil)
     }
     .configurationDisplayName(period.title)
-    .description(period == .todos ? "本周待办与 App 内排序一致。" : "可将今日、本周、半年三个同尺寸小组件叠放，上下滑动切换。")
+    .description(period == .todos ? "近期待办与 App 内排序一致。" : "可将今日、本周、半年三个同尺寸小组件叠放，上下滑动切换。")
     .supportedFamilies([.systemMedium, .systemLarge])
     .contentMarginsDisabled()
 }

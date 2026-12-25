@@ -118,7 +118,18 @@ struct WeightEntrySheet: View {
 
 // MARK: - Meal Composer Sheet
 
+private struct MealSlotPicker: View {
+    @Binding var slot: String?
+    var body: some View {
+        Picker("餐次", selection: $slot) {
+            Text("未指定").tag(String?.none)
+            ForEach(["早餐", "午餐", "晚餐", "加餐"], id: \.self) { Text($0).tag(Optional($0)) }
+        }.pickerStyle(.menu)
+    }
+}
+
 struct MealComposerSheet: View {
+    @State private var slot: String?
     @ObservedObject var store: HealthStore
     let dayKey: String
     let onOpenSettings: () -> Void
@@ -140,6 +151,11 @@ struct MealComposerSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
+                    Picker("记录方式", selection: $showManualFallback) {
+                        Text("AI 估算").tag(false)
+                        Text("手动输入").tag(true)
+                    }.pickerStyle(.segmented)
+                    HStack { Text("餐次"); Spacer(); MealSlotPicker(slot: $slot).labelsHidden() }
                     photoSection
 
                     VStack(alignment: .leading, spacing: 8) {
@@ -162,7 +178,7 @@ struct MealComposerSheet: View {
                         )
                     }
 
-                    if !store.hasAPIKey {
+                    if !store.hasAPIKey && !showManualFallback {
                         VStack(alignment: .leading, spacing: 10) {
                             Text("尚未配置 AI 接口密钥")
                                 .font(.system(size: 13.5, weight: .semibold))
@@ -181,11 +197,6 @@ struct MealComposerSheet: View {
                                 .background(HealthTheme.accent)
                                 .clipShape(Capsule())
 
-                                Button(showManualFallback ? "收起手动输入" : "本次手动填热量") {
-                                    showManualFallback.toggle()
-                                }
-                                .font(.system(size: 13, weight: .medium))
-                                .foregroundColor(HealthTheme.ink2)
                             }
                         }
                         .padding(14)
@@ -353,7 +364,7 @@ struct MealComposerSheet: View {
         let desc = descriptionText
         dismiss()
         Task {
-            await store.submitMeal(image: image, description: desc, manualCalories: manual, forDayKey: dayKey)
+            await store.submitMeal(image: image, description: desc, manualCalories: manual, slot: slot, forDayKey: dayKey)
         }
     }
 }
@@ -398,6 +409,7 @@ struct MealDetailSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var photo: UIImage?
+    @State private var slot: String?
     @State private var titleText = ""
     @State private var caloriesText = ""
     @State private var descText = ""
@@ -429,6 +441,7 @@ struct MealDetailSheet: View {
                                         .font(.system(size: 13))
                                         .foregroundColor(HealthTheme.ink2)
                                     Spacer()
+                                    HStack { Text("餐次"); Spacer(); MealSlotPicker(slot: $slot).labelsHidden() }
                                     TextField("餐食名称", text: $titleText)
                                         .multilineTextAlignment(.trailing)
                                         .font(.system(size: 15, weight: .medium))
@@ -536,6 +549,7 @@ struct MealDetailSheet: View {
                     .background(HealthTheme.bg)
                     .task(id: meal.photoFilename) {
                         if !initialized {
+                            slot = meal.slot
                             titleText = meal.title
                             caloriesText = "\(meal.calories)"
                             descText = meal.userDescription
@@ -556,7 +570,7 @@ struct MealDetailSheet: View {
                     Button("保存") {
                         let kcal = Int(caloriesText) ?? (meal?.calories ?? 0)
                         Task {
-                            await store.updateMeal(id: mealId, title: titleText, calories: kcal, description: descText)
+                            await store.updateMeal(id: mealId, title: titleText, calories: kcal, description: descText, slot: slot)
                             dismiss()
                         }
                     }
@@ -595,27 +609,36 @@ struct WeightHistorySheet: View {
     @ObservedObject var store: HealthStore
     @Environment(\.dismiss) private var dismiss
 
+    @State private var editing: WeightEntry?
+    @State private var deleting: WeightEntry?
+
     var body: some View {
         NavigationStack {
             List {
                 ForEach(store.data.weights.reversed()) { entry in
-                    HStack {
-                        Text(entry.dateKey)
-                            .font(.system(size: 14, design: .monospaced))
-                            .foregroundColor(HealthTheme.ink2)
-                        Spacer()
-                        Text(String(format: "%.1f kg", entry.weightKg))
-                            .font(.system(size: 16, weight: .semibold, design: .monospaced))
-                            .foregroundColor(HealthTheme.ink)
+                    Button { editing = entry } label: {
+                        HStack {
+                            Text(entry.dateKey).foregroundStyle(.secondary)
+                            Spacer()
+                            Text(String(format: "%.1f kg", entry.weightKg)).bold()
+                            Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+                        }.monospacedDigit().contentShape(Rectangle())
                     }
-                    .swipeActions(edge: .trailing) {
-                        Button(role: .destructive) {
-                            Task { await store.deleteWeight(forDayKey: entry.dateKey) }
-                        } label: {
+                    .buttonStyle(.plain)
+                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                        Button(role: .destructive) { deleting = entry } label: {
                             Label("删除", systemImage: "trash")
                         }
                     }
                 }
+            }
+            .sheet(item: $editing) { entry in
+                WeightEntrySheet(store: store, dayKey: entry.dateKey).presentationDetents([.height(300)])
+            }
+            .confirmationDialog("删除这条体重记录？", isPresented: Binding(
+                get: { deleting != nil }, set: { if !$0 { deleting = nil } }
+            ), titleVisibility: .visible, presenting: deleting) { entry in
+                Button("删除", role: .destructive) { Task { await store.deleteWeight(forDayKey: entry.dateKey) } }
             }
             .navigationTitle("体重记录")
             .navigationBarTitleDisplayMode(.inline)
@@ -644,15 +667,6 @@ struct HealthSettingsSheet: View {
     @State private var testingConnection = false
     @State private var testResult: String?
     @State private var testFailed = false
-
-    @State private var exportDocument: BackupArchiveDocument?
-    @State private var exportFilename = "shiguang-backup"
-    @State private var exportedPhotoCount = 0
-    @State private var showExporter = false
-    @State private var showImporter = false
-    @State private var pendingMergePlan: AppBackupMergePlan?
-    @State private var showImportConfirm = false
-    @State private var backupError: String?
 
     private let limitPresets = [1500, 1800, 2000, 2200]
 
@@ -714,133 +728,16 @@ struct HealthSettingsSheet: View {
                 }
 
                 Section {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("OpenRouter API Key（安全存储于系统钥匙串）")
-                            .font(.system(size: 12))
-                            .foregroundColor(HealthTheme.ink3)
-                        SecureField("sk-or-v1-...", text: $apiKeyText)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                            .font(.system(size: 14, design: .monospaced))
-                    }
-
-                    Button {
-                        showModelPicker = true
+                    NavigationLink {
+                        recognitionSettings
                     } label: {
-                        HStack(spacing: 10) {
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text("识别模型")
-                                    .font(.system(size: 12))
-                                    .foregroundColor(HealthTheme.ink3)
-                                Text(selectedModelInfo?.name ?? modelID)
-                                    .font(.system(size: 14.5, weight: .medium))
-                                    .foregroundColor(HealthTheme.ink)
-                                    .lineLimit(1)
-                                Text(modelID)
-                                    .font(.system(size: 11.5, design: .monospaced))
-                                    .foregroundColor(HealthTheme.ink3)
-                                    .lineLimit(1)
-                            }
-                            Spacer()
-                            if store.isLoadingModels && store.openRouterModels.isEmpty {
-                                ProgressView()
-                                    .scaleEffect(0.8)
-                            } else {
-                                Image(systemName: "chevron.right")
-                                    .font(.system(size: 12, weight: .semibold))
-                                    .foregroundColor(HealthTheme.ink3)
-                            }
-                        }
-                        .padding(.vertical, 2)
+                        Label("饮食识别", systemImage: "sparkles")
                     }
-                    .buttonStyle(.plain)
-
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack {
-                            Text("Thinking Effort")
-                                .font(.system(size: 13.5))
-                                .foregroundColor(HealthTheme.ink)
-                            Spacer()
-                            Text(thinkingEffort.label)
-                                .font(.system(size: 12, weight: .medium))
-                                .foregroundColor(HealthTheme.accent)
-                        }
-                        HStack(spacing: 6) {
-                            ForEach(ThinkingEffort.allCases) { effort in
-                                Button(effort.label) {
-                                    thinkingEffort = effort
-                                }
-                                .font(.system(size: 12, weight: thinkingEffort == effort ? .semibold : .medium))
-                                .foregroundColor(thinkingEffort == effort ? .white : HealthTheme.ink2)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 6)
-                                .background(thinkingEffort == effort ? HealthTheme.accent : HealthTheme.panelSubtle)
-                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                                .buttonStyle(.plain)
-                            }
-                        }
-                    }
-                    .padding(.vertical, 2)
-
-                    Button {
-                        runConnectionTest()
+                    NavigationLink {
+                        BackupView(backupCoordinator: backupCoordinator)
                     } label: {
-                        HStack {
-                            Text(testingConnection ? "正在测试连接…" : "测试 AI 接口连接")
-                                .foregroundColor(HealthTheme.accent)
-                            Spacer()
-                            if testingConnection {
-                                ProgressView()
-                            }
-                        }
+                        Label("数据备份与恢复", systemImage: "externaldrive")
                     }
-                    .disabled(testingConnection)
-
-                    if let testResult {
-                        Text(testResult)
-                            .font(.system(size: 12.5))
-                            .foregroundColor(testFailed ? HealthTheme.danger : HealthTheme.olive)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .textSelection(.enabled)
-                    }
-                } header: {
-                    Text("OpenRouter AI 配置")
-                } footer: {
-                    Text("仅需填写 OpenRouter API Key；模型列表从 OpenRouter 自动拉取，支持搜索。Thinking Effort 仅对支持思考推理的模型生效。")
-                }
-
-                Section {
-                    Button {
-                        startFullExport()
-                    } label: {
-                        HStack {
-                            Text(backupCoordinator.isBusy ? "正在打包全量备份…" : "一键打包导出全量备份（ZIP）")
-                                .foregroundColor(HealthTheme.accent)
-                            Spacer()
-                            if backupCoordinator.isBusy {
-                                ProgressView()
-                            }
-                        }
-                    }
-                    .disabled(backupCoordinator.isBusy)
-
-                    Button("合并导入备份（ZIP / 旧版 JSON）") {
-                        backupError = nil
-                        showImporter = true
-                    }
-                    .foregroundColor(HealthTheme.ink)
-                    .disabled(backupCoordinator.isBusy)
-
-                    if let backupError {
-                        Text(backupError)
-                            .font(.system(size: 12.5))
-                            .foregroundColor(HealthTheme.danger)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                } header: {
-                    Text("全量数据备份")
-                } footer: {
-                    Text("导出包包含规划数据、健康记录与全部餐食照片（不含钥匙串中的 API Key）；导入时自动合并新增与更新数据，不会覆盖本地已有记录，并兼容旧版单文件 JSON。")
                 }
             }
             .navigationTitle("健康设置")
@@ -873,81 +770,116 @@ struct HealthSettingsSheet: View {
             modelID = store.data.settings.ai.model
             thinkingEffort = store.data.settings.ai.thinkingEffort
             apiKeyText = store.apiKey
-            Task { await store.loadOpenRouterModels() }
         }
-        .sheet(isPresented: $showModelPicker) {
-            OpenRouterModelPickerSheet(store: store, selectedModelID: $modelID)
-        }
-        .fileExporter(
-            isPresented: $showExporter,
-            document: exportDocument,
-            contentType: .zip,
-            defaultFilename: exportFilename
-        ) { result in
-            if case .failure(let error) = result {
-                backupError = "导出失败：\(error.localizedDescription)"
-            } else {
-                backupError = nil
-                let photoSuffix = exportedPhotoCount > 0 ? "（含 \(exportedPhotoCount) 张照片）" : ""
-                store.showToast("全量备份已导出\(photoSuffix)")
-            }
-        }
-        .fileImporter(
-            isPresented: $showImporter,
-            allowedContentTypes: [.zip, .json]
-        ) { result in
-            switch result {
-            case .failure(let error):
-                backupError = "未能读取备份文件：\(error.localizedDescription)"
-            case .success(let url):
-                Task {
-                    do {
-                        let plan = try await backupCoordinator.prepareMergeImport(from: url)
-                        backupError = nil
-                        pendingMergePlan = plan
-                        showImportConfirm = true
-                    } catch {
-                        backupError = error.localizedDescription
-                    }
-                }
-            }
-        }
-        .alert("确认合并导入备份？", isPresented: $showImportConfirm) {
-            Button("取消", role: .cancel) {
-                pendingMergePlan = nil
-            }
-            Button("确认合并") {
-                if let plan = pendingMergePlan {
-                    pendingMergePlan = nil
-                    Task {
-                        do {
-                            try await backupCoordinator.commitMerge(plan)
-                            store.showToast(plan.completionToast)
-                            dismiss()
-                        } catch {
-                            backupError = "合并导入失败：\(error.localizedDescription)"
-                        }
-                    }
-                }
-            }
-        } message: {
-            Text(pendingMergePlan?.previewDescription ?? "合并导入仅补充新增与更新记录，不会删除本地已有数据。")
+        .onChange(of: store.data.settings) { settings in
+            limitText = String(settings.dailyCalorieLimit)
+            modelID = settings.ai.model
+            thinkingEffort = settings.ai.thinkingEffort
         }
     }
 
-    private func startFullExport() {
-        guard !backupCoordinator.isBusy else { return }
-        backupError = nil
-        Task {
-            do {
-                let prepared = try await backupCoordinator.prepareFullExport()
-                exportDocument = prepared.document
-                exportFilename = prepared.defaultFilename
-                exportedPhotoCount = prepared.photoCount
-                showExporter = true
-            } catch {
-                backupError = "打包全量备份失败：\(error.localizedDescription)"
+    private var recognitionSettings: some View {
+        Form {
+            Section {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("OpenRouter API Key（安全存储于系统钥匙串）")
+                        .font(.system(size: 12))
+                        .foregroundColor(HealthTheme.ink3)
+                    SecureField("sk-or-v1-...", text: $apiKeyText)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .font(.system(size: 14, design: .monospaced))
+                }
+
+                Button {
+                    showModelPicker = true
+                } label: {
+                    HStack(spacing: 10) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("识别模型")
+                                .font(.system(size: 12))
+                                .foregroundColor(HealthTheme.ink3)
+                            Text(selectedModelInfo?.name ?? modelID)
+                                .font(.system(size: 14.5, weight: .medium))
+                                .foregroundColor(HealthTheme.ink)
+                                .lineLimit(1)
+                            Text(modelID)
+                                .font(.system(size: 11.5, design: .monospaced))
+                                .foregroundColor(HealthTheme.ink3)
+                                .lineLimit(1)
+                        }
+                        Spacer()
+                        if store.isLoadingModels && store.openRouterModels.isEmpty {
+                            ProgressView()
+                                .scaleEffect(0.8)
+                        } else {
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundColor(HealthTheme.ink3)
+                        }
+                    }
+                    .padding(.vertical, 2)
+                }
+                .buttonStyle(.plain)
+
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text("Thinking Effort")
+                            .font(.system(size: 13.5))
+                            .foregroundColor(HealthTheme.ink)
+                        Spacer()
+                        Text(thinkingEffort.label)
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundColor(HealthTheme.accent)
+                    }
+                    HStack(spacing: 6) {
+                        ForEach(ThinkingEffort.allCases) { effort in
+                            Button(effort.label) {
+                                thinkingEffort = effort
+                            }
+                            .font(.system(size: 12, weight: thinkingEffort == effort ? .semibold : .medium))
+                            .foregroundColor(thinkingEffort == effort ? .white : HealthTheme.ink2)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 6)
+                            .background(thinkingEffort == effort ? HealthTheme.accent : HealthTheme.panelSubtle)
+                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+                .padding(.vertical, 2)
+
+                Button {
+                    runConnectionTest()
+                } label: {
+                    HStack {
+                        Text(testingConnection ? "正在测试连接…" : "测试 AI 接口连接")
+                            .foregroundColor(HealthTheme.accent)
+                        Spacer()
+                        if testingConnection {
+                            ProgressView()
+                        }
+                    }
+                }
+                .disabled(testingConnection)
+
+                if let testResult {
+                    Text(testResult)
+                        .font(.system(size: 12.5))
+                        .foregroundColor(testFailed ? HealthTheme.danger : HealthTheme.olive)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .textSelection(.enabled)
+                }
+            } header: {
+                Text("OpenRouter AI 配置")
+            } footer: {
+                Text("仅需填写 OpenRouter API Key；模型列表从 OpenRouter 自动拉取，支持搜索。Thinking Effort 仅对支持思考推理的模型生效。")
             }
+        }
+        .navigationTitle("饮食识别")
+        .task { await store.loadOpenRouterModels() }
+        .sheet(isPresented: $showModelPicker) {
+            OpenRouterModelPickerSheet(store: store, selectedModelID: $modelID)
         }
     }
 

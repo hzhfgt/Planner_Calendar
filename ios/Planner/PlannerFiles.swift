@@ -15,6 +15,13 @@ actor PlannerFiles {
     private var plan: URL { directory.appendingPathComponent("planner-v1.json") }
     private var backup: URL { directory.appendingPathComponent("planner-v1.backup.json") }
 
+    func preserveBeforeUpgrade() throws {
+        let original = directory.appendingPathComponent("planner-v1.pre-rolling.json")
+        if !FileManager.default.fileExists(atPath: original.path) {
+            try Data(contentsOf: plan).write(to: original, options: .atomic)
+        }
+    }
+
     func read() throws -> String? {
         let json: String?
         do { json = try String(contentsOf: plan, encoding: .utf8) }

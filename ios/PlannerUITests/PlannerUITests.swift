@@ -76,6 +76,11 @@ final class PlannerUITests: XCTestCase {
             button.tap()
         }
         func back() { app.navigationBars.buttons.firstMatch.tap() }
+        func swipeBack() {
+            let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.005, dy: 0.5))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5))
+            edge.press(forDuration: 0.05, thenDragTo: end)
+        }
         let home = app.textFields["todoInput"]
         XCTAssertTrue(home.waitForExistence(timeout: 8))
         tap("近期待办")
@@ -88,7 +93,7 @@ final class PlannerUITests: XCTestCase {
         tap("新增周目标")
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS '从长期待办移入'")).firstMatch.waitForExistence(timeout: 4))
         tap("取消")
-        tap("首页")
+        swipeBack()
         XCTAssertTrue(home.waitForExistence(timeout: 4))
         tap("更多")
         tap("周全景与复盘")
@@ -96,7 +101,7 @@ final class PlannerUITests: XCTestCase {
         XCTAssertTrue(week.waitForExistence(timeout: 4))
         week.tap()
         XCTAssertTrue(app.buttons["新增周目标"].waitForExistence(timeout: 4))
-        tap("周全景")
+        swipeBack()
         XCTAssertTrue(week.waitForExistence(timeout: 4))
         back()
         XCTAssertTrue(home.waitForExistence(timeout: 4))
@@ -131,10 +136,14 @@ final class PlannerUITests: XCTestCase {
         tap("新增周目标")
         tap(name)
         tap("添加")
-        XCTAssertTrue(app.buttons[name].waitForExistence(timeout: 4))
+        let goalRow = app.cells.containing(.button, identifier: name).firstMatch
+        XCTAssertTrue(goalRow.buttons["未完成"].waitForExistence(timeout: 4))
         app.terminate()
         app.launch()
+        XCTAssertTrue(goalRow.waitForExistence(timeout: 5))
+        XCTAssertFalse(goalRow.buttons["未完成"].exists)
         tap(name)
+        XCTAssertTrue(app.switches["已完成"].waitForExistence(timeout: 4))
         tap("移入长期待办")
         tap("更多")
         tap("长期待办")

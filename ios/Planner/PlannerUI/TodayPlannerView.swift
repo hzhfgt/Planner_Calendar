@@ -31,7 +31,7 @@ struct TodayPlannerView: View {
             if goals.isEmpty {
                 empty("制定本周目标") { open(.week(nil)) }
             }
-            WeekGoalRows(store: store, key: week.key) { goal = $0 }
+            WeekGoalRows(store: store, key: week.key, showsCheckbox: false) { goal = $0 }
             section("今日例行", items: habits) { open(.habits) }
             if habits.isEmpty {
                 empty("管理例行") { open(.habits) }

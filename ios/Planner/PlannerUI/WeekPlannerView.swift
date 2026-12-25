@@ -3,14 +3,15 @@ import SwiftUI
 struct WeekGoalRows: View {
     @ObservedObject var store: PlannerStore
     let key: String
+    var showsCheckbox = true
     let edit: (PlannerData.TaskItem) -> Void
 
     var body: some View {
         ForEach(store.weekGoals(for: key)) { goal in
-            PlannerTaskRow(item: goal, check: {
+            PlannerTaskRow(item: goal, check: showsCheckbox ? {
                 store.toggleWeekGoal(id: goal.id, weekKey: key)
-            }, edit: { edit(goal) })
-            .plannerRow(inset: 15)
+            } : nil, edit: { edit(goal) })
+            .plannerRow(inset: showsCheckbox ? 15 : 20)
         }
         .onMove { store.moveWeekGoals(weekKey: key, from: $0, to: $1) }
     }
@@ -18,7 +19,6 @@ struct WeekGoalRows: View {
 
 struct WeekPlannerView: View {
     @ObservedObject var store: PlannerStore
-    @Environment(\.dismiss) private var dismiss
     // Only the panorama pushes a fixed week. Home follows the current week.
     let weekKey: String?
     @State private var addGoal = false
@@ -52,16 +52,7 @@ struct WeekPlannerView: View {
         .environment(\.editMode, .constant(.active))
         .plannerList()
         .navigationTitle(title)
-        .navigationBarBackButtonHidden()
         .toolbar {
-            ToolbarItem(placement: .navigationBarLeading) {
-                Button { dismiss() } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: "chevron.left")
-                        Text(weekKey == nil ? "首页" : "周全景").font(.subheadline)
-                    }
-                }
-            }
             ToolbarItem(placement: .principal) {
                 VStack(spacing: 2) {
                     Text(title).font(.headline)

@@ -312,13 +312,15 @@ extension View {
 struct PlannerTaskRow: View {
     let item: PlannerData.TaskItem
     var muted = false
-    let check: () -> Void
+    let check: (() -> Void)?
     let edit: () -> Void
 
     var body: some View {
         HStack(alignment: .top, spacing: 5) {
-            PlannerCheckCircle(done: item.done, action: check)
-                .accessibilityHint(item.text)
+            if let check {
+                PlannerCheckCircle(done: item.done, action: check)
+                    .accessibilityHint(item.text)
+            }
             Button(action: edit) {
                 Text(item.text)
                     .font(.body)
@@ -331,6 +333,7 @@ struct PlannerTaskRow: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityValue(check == nil ? (item.done ? "已完成" : "未完成") : "")
         }
     }
 }

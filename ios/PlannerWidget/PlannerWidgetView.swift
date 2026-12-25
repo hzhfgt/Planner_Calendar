@@ -78,7 +78,7 @@ struct PlannerWidgetContent: View {
         case .today: return summary.today.isEmpty ? "今天还没有安排" : nil
         case .week: return summary.week.isEmpty ? "本周暂无目标" : nil
         case .half: return summary.half.isEmpty ? "本半年暂无目标" : nil
-        case .todos: return summary.todos.isEmpty ? "本周暂无待办" : nil
+        case .todos: return summary.todos.isEmpty ? "暂无近期待办" : nil
         }
     }
 
@@ -170,7 +170,7 @@ struct PlannerWidgetContent: View {
                     Spacer(minLength: 0)
                     if message == nil {
                         let more = max(0, summary.todos.count - limit)
-                        Text("\(summary.todos.filter(\.done).count)/\(summary.todos.count) 已完成" + (more > 0 ? " · 另有\(more)项" : ""))
+                        Text(more > 0 ? "另有 \(more) 项" : "共 \(summary.todos.count) 项")
                     }
                 }
             } else {

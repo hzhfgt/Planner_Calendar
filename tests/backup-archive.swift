@@ -293,6 +293,29 @@ private enum BackupArchiveTests {
         )
         check(!secondPlan.hasAnyChange && secondPlan.photosToWrite.isEmpty, "re-importing same backup is idempotent")
 
+        // The original week buckets and rolling order must both survive a new ZIP.
+        var rolling = mergedP
+        let afterMonday = nowNov27.addingTimeInterval(4 * 86400)
+        rolling.insertTodo(.init(id: "monday", text: "跨周"), into: .recent, at: afterMonday)
+        rolling.recentOrder = rolling.recentTodos(at: afterMonday).reversed().map(\.id)
+        var healthWithSlot = mergedH
+        healthWithSlot.meals[0].slot = "晚餐"
+        let rollingArchive = try AppBackupService.createArchive(
+            planner: rolling, health: healthWithSlot, photos: plan.photosToWrite, exportedAt: afterMonday, calendar: cal)
+        let rollingPayload = try AppBackupService.decodeBackup(data: rollingArchive, calendar: cal)
+        let restored = try AppBackupService.planMerge(
+            payload: rollingPayload, currentPlanner: .empty, currentHealth: .empty,
+            existingPhotoFilenames: [], now: afterMonday, calendar: cal)
+        check(restored.mergedPlanner?.recentTodos(at: afterMonday) == rolling.recentTodos(at: afterMonday),
+              "ZIP restores cross-week drag order and exact timestamps")
+        check(restored.mergedPlanner?.history(completed: false, at: afterMonday.addingTimeInterval(604800)).map(\.id)
+            == rolling.history(completed: false, at: afterMonday.addingTimeInterval(604800)).map(\.id),
+              "ZIP preserves deadlines and historical tasks")
+        check(restored.mergedHealth?.meals.first?.slot == "晚餐", "optional meal slot survives archive import")
+        let repeated = try AppBackupService.mergePlanner(local: rolling, incoming: rollingPayload.planner!, now: afterMonday, calendar: cal)
+        check(repeated.data.recentOrder == rolling.recentOrder && repeated.data.todosWeek == rolling.todosWeek,
+              "repeated ZIP import does not reorder or renew tasks")
+
         // 4. Merging into blank/fresh install adopts incoming health settings
         let freshPlan = try AppBackupService.planMerge(
             payload: decoded,

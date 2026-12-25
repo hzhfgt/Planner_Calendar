@@ -131,7 +131,7 @@ private enum PlannerNativeDataTests {
 
         decoded = try decoded.validated(calendar: cal)
 
-        // 4. Persistence & Widget projection round-trip (weekly todos do NOT roll over!)
+        // 4. Pre-upgrade persistence and widget projection
         let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("planner-native-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: scratch) }
         let appDir = scratch.appendingPathComponent("app")
@@ -150,6 +150,53 @@ private enum PlannerNativeDataTests {
         check(widgetSummary.today == "完成 SwiftUI 规划页", "widget syncs daily MIT")
         check(widgetSummary.week.map(\.text) == ["重构手机端 UI"], "widget syncs weekly goals")
         check(widgetSummary.todos.map(\.text) == ["买垃圾袋"], "widget shows only current week todos (no rollover)")
+
+        try await files.preserveBeforeUpgrade()
+        var migrated = decoded
+        migrated.todosLong.append(.init(id: "ldone", text: "长期已完成", done: true))
+        migrated.todosWeek["2026-W47"]!.append(.init(id: "oldDone", text: "上周已完成", done: true))
+        migrated.prepareRecentTodos(at: nov27, calendar: cal)
+        let monday = nov27.addingTimeInterval(4 * 86400)
+        let end = nov27.addingTimeInterval(168 * 3600)
+        let initial = migrated
+        migrated.prepareRecentTodos(at: monday, calendar: cal)
+        check(migrated == initial, "reloading after Monday does not reset timestamps")
+        check(migrated.goals == decoded.goals && migrated.weeks == decoded.weeks && migrated.days == decoded.days &&
+              migrated.todosDay == decoded.todosDay && migrated.recurringTodos == decoded.recurringTodos,
+              "migration leaves planning records and habit history unchanged")
+        check(migrated.recentTodos(at: monday).map(\.id) == ["t-cur"], "open legacy tasks remain active across Monday")
+        check(migrated.history(completed: false, at: monday).map(\.id) == ["t-old"], "older tasks retained as faded")
+        check(Set(migrated.history(completed: true, at: monday).map(\.id)) == ["ldone", "oldDone"], "both completed lists retained")
+        migrated.insertTodo(.init(id: "new", text: "下周的事情"), into: .recent, at: monday)
+        migrated.recentOrder = ["t-cur", "new"]
+        migrated.editTodo(id: "t-cur") { $0.text = "更新标题" }
+        check(migrated.recentTodos(at: end.addingTimeInterval(-1)).map(\.id) == ["t-cur", "new"], "cross-bucket order and edits survive")
+        check(migrated.recentTodos(at: end).map(\.id) == ["new"], "editing or reordering never extends 168 hours")
+        check(migrated.history(completed: false, at: end).map(\.id) == ["t-cur", "t-old"], "faded history newest first")
+        let encoded = try JSONEncoder().encode(migrated.validated())
+        try await files.write(String(decoding: encoded, as: UTF8.self))
+        try await files.preserveBeforeUpgrade()
+        let preUpgrade = try Data(contentsOf: appDir.appendingPathComponent("planner-v1.pre-rolling.json"))
+        check(preUpgrade == Data(jsonStr.utf8), "original v1 bytes retained even after subsequent writes")
+        let reloaded = try JSONDecoder().decode(PlannerData.self, from: encoded).validated()
+        check(reloaded == migrated, "rolling metadata survives validation and relaunch")
+        let rollingWidget = try PlannerWidgetStore.read(from: widgetDir)
+        check(rollingWidget.summary(at: monday).todos.map(\.id) == ["t-cur", "new"], "widget matches cross-week order")
+        check(rollingWidget.refreshDates(from: monday).contains(end) &&
+              rollingWidget.summary(at: end).todos.map(\.id) == ["new"], "widget schedules exact fade time")
+        migrated.moveTodo(id: "t-cur", into: .recent, at: end)
+        check(migrated.recentTodos(at: end).first?.recentSince == end.timeIntervalSince1970, "recovery starts a new window")
+        migrated.moveTodo(id: "t-cur", into: .long, at: end)
+        check(migrated.todosLong.last?.recentSince == nil && migrated.recentTodos(at: end).count == 1, "transfer to long removes expiry and source")
+        migrated.addGoals(week: "2026-W49", text: "直接输入", fromLong: ["tl1", "t-cur"])
+        check(migrated.weeks["2026-W49"]?.goals.map(\.text) == ["直接输入", "整理照片", "更新标题"] &&
+              migrated.todosLong.map(\.id) == ["ldone"], "goal promotion moves selected active tasks without duplicates")
+        let la = PlannerCalendar.gregorian(timeZone: TimeZone(identifier: "America/Los_Angeles")!)
+        let dst = PlannerCalendar.date(fromDayKey: "2026-03-06", calendar: la)!
+        var spring = PlannerData.empty
+        spring.insertTodo(.init(text: "跨夏令时"), into: .recent, at: dst)
+        check(spring.recentTodos(at: PlannerCalendar.addDays(7, to: dst, calendar: la)).count == 1 &&
+              spring.recentTodos(at: dst.addingTimeInterval(604800)).isEmpty, "DST changes do not shorten 168 hours")
 
         // 5. Reject invalid phases (phase start <= previous start)
         var bad = PlannerData.empty

@@ -1,5 +1,28 @@
 import Foundation
 
+// Both the app and WidgetKit project the same rolling list from the v1 week buckets.
+protocol PlannerTimedTodo {
+    var id: String { get }
+    var done: Bool { get }
+    var recentSince: TimeInterval? { get }
+}
+
+extension PlannerTimedTodo {
+    var fadesAt: Date? {
+        recentSince.map { Date(timeIntervalSince1970: $0 + 168 * 3600) }
+    }
+
+    static func recent(in buckets: [String: [Self]], order: [String]?, at date: Date) -> [Self] {
+        let visible = buckets.keys.sorted(by: >).flatMap { buckets[$0] ?? [] }.filter { task in
+            guard !task.done, let start = task.recentSince, let end = task.fadesAt else { return false }
+            return start <= date.timeIntervalSince1970 && date < end
+        }
+        guard let order, !order.isEmpty else { return visible }
+        var remaining = Dictionary(visible.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return order.compactMap { remaining.removeValue(forKey: $0) } + visible.filter { remaining[$0.id] != nil }
+    }
+}
+
 enum PlannerLink {
     static let currentWeekTodos = URL(string: "shiguangplanner://todos/current-week")!
 }
@@ -16,7 +39,7 @@ enum PlannerWidgetPeriod: String, CaseIterable {
         case .today: return "今日目标"
         case .week: return "本周目标"
         case .half: return "半年目标"
-        case .todos: return "本周待办"
+        case .todos: return "近期待办"
         }
     }
 
@@ -42,10 +65,11 @@ struct PlannerWidgetData: Codable, Equatable {
         var done: Bool { progress >= 100 }
     }
 
-    struct Task: Codable, Equatable, Identifiable {
+    struct Task: Codable, Equatable, Identifiable, PlannerTimedTodo {
         let id: String
         let text: String
         let done: Bool
+        var recentSince: TimeInterval?
     }
 
     struct Week: Codable, Equatable { let goals: [Task] }
@@ -55,6 +79,7 @@ struct PlannerWidgetData: Codable, Equatable {
     var weeks: [String: Week]
     var days: [String: Day]
     var todosWeek: [String: [Task]] = [:]
+    var recentOrder: [String]?
 
     static let empty = PlannerWidgetData(goals: [], weeks: [:], days: [:])
 
@@ -79,14 +104,15 @@ struct PlannerWidgetData: Codable, Equatable {
                                     today: days[dayKey]?.mit ?? "",
                                     week: weeks[weekKey]?.goals ?? [],
                                     half: goals.filter { $0.hy == year && $0.hh == half },
-                                    todos: todos(for: weekKey),
+                                    todos: recentOrder == nil ? (todosWeek[weekKey] ?? []) :
+                                        Task.recent(in: todosWeek, order: recentOrder, at: date),
                                     weekTime: PlannerTimeProgress(start: weekInterval.start, end: weekInterval.end, now: date),
                                     halfTime: PlannerTimeProgress(start: halfStart, end: halfEnd, now: date))
     }
 
-    private func todos(for weekKey: String) -> [Task] {
-        // Weekly todos refresh each Monday instead of rolling unfinished items forward.
-        todosWeek[weekKey] ?? []
+    func refreshDates(from now: Date) -> [Date] {
+        let changes = Task.recent(in: todosWeek, order: recentOrder, at: now).compactMap(\.fadesAt)
+        return Array(Set(Self.timelineDates(from: now) + changes)).sorted()
     }
 
     static func timelineDates(from now: Date, timeZone: TimeZone = .current) -> [Date] {
@@ -114,7 +140,7 @@ struct PlannerWidgetData: Codable, Equatable {
             days: [period.dayKey: .init(mit: "专注完成最重要的一件事")],
             todosWeek: [period.weekKey: [
                 .init(id: "sample-todo-2", text: "预约本周的时间", done: false),
-                .init(id: "sample-todo-1", text: "整理待办清单", done: true)
+                .init(id: "sample-todo-1", text: "整理待办清单", done: false)
             ]])
     }
 }
@@ -127,6 +153,7 @@ extension PlannerWidgetData {
         days = try values.decode([String: Day].self, forKey: .days)
         // Installed goal-only snapshots predate the weekly todo widget.
         todosWeek = try values.decodeIfPresent([String: [Task]].self, forKey: .todosWeek) ?? [:]
+        recentOrder = try values.decodeIfPresent([String].self, forKey: .recentOrder)
     }
 }
 

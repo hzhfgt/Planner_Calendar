@@ -337,122 +337,89 @@ struct HalfGoalEditorSheet: View {
 
 // MARK: - 4. Recurring Habits Manager & Editor Sheets
 
-struct RecurringHabitsSheet: View {
+struct TodayHabitGrid: View {
     @ObservedObject var store: PlannerStore
-    @Environment(\.dismiss) private var dismiss
+    @State private var selected: PlannerData.TaskItem?
+    @State private var editing: PlannerData.RecurringRule?
+    @State private var history = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
-    @State private var editingRule: PlannerData.RecurringRule?
-    @State private var showNewRule = false
-    @State private var ruleToDelete: PlannerData.RecurringRule?
-
-    var body: some View {
-        NavigationStack {
-            Group {
-                if store.data.recurringTodos.isEmpty {
-                    VStack(spacing: 14) {
-                        Image(systemName: "repeat.circle")
-                            .font(.system(size: 42))
-                            .foregroundColor(HealthTheme.accent.opacity(0.6))
-                        Text("还没有周期习惯")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundColor(HealthTheme.ink)
-                        Text("设置每天喝药、每 2 天洗头、每 3 天健身等规律事项，\n到期当天会自动出现在「今日例行」里。")
-                            .font(.system(size: 13))
-                            .foregroundColor(HealthTheme.ink3)
-                            .multilineTextAlignment(.center)
-                        Button {
-                            showNewRule = true
-                        } label: {
-                            Label("添加第一个习惯", systemImage: "plus")
-                                .font(.system(size: 14, weight: .semibold))
-                                .foregroundColor(.white)
-                                .padding(.horizontal, 18)
-                                .padding(.vertical, 10)
-                                .background(HealthTheme.accent)
-                                .clipShape(Capsule())
-                        }
-                        .buttonStyle(.plain)
-                        .padding(.top, 4)
-                    }
-                    .padding(28)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else {
-                    List {
-                        Section {
-                            ForEach(store.data.recurringTodos) { rule in
-                                Button {
-                                    editingRule = rule
-                                } label: {
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Text(rule.text)
-                                            .font(.system(size: 15, weight: .medium))
-                                            .foregroundColor(HealthTheme.ink)
-                                        Text("\(rule.frequencyLabel()) · \(rule.start) 起")
-                                            .font(.system(size: 12))
-                                            .foregroundColor(HealthTheme.ink3)
-                                        if let phases = rule.phases, !phases.isEmpty {
-                                            ForEach(phases) { phase in
-                                                Text("阶段调整：\(phase.start) 起每 \(phase.intervalDays) 天")
-                                                    .font(.system(size: 11.5))
-                                                    .foregroundColor(HealthTheme.accent)
-                                            }
-                                        }
-                                    }
-                                    .padding(.vertical, 2)
-                                }
-                                .swipeActions(edge: .trailing) {
-                                    Button("停止", role: .destructive) {
-                                        ruleToDelete = rule
-                                    }
-                                }
-                            }
-                        } footer: {
-                            Text("点任意习惯可修改频率；左滑可停止以后重复，已生成的今日事项不受影响。")
-                        }
-                    }
-                    .scrollContentBackground(.hidden)
-                }
-            }
-            .background(HealthTheme.bg.ignoresSafeArea())
-            .navigationTitle("管理周期习惯")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("完成") { dismiss() }
-                }
-                ToolbarItem(placement: .primaryAction) {
-                    Button {
-                        showNewRule = true
-                    } label: {
-                        Image(systemName: "plus")
-                            .fontWeight(.semibold)
-                    }
-                    .accessibilityLabel("新增习惯")
-                }
-            }
-            .sheet(isPresented: $showNewRule) {
-                RecurringRuleEditorSheet(store: store, existing: nil)
-            }
-            .sheet(item: $editingRule) { rule in
-                RecurringRuleEditorSheet(store: store, existing: rule)
-            }
-            .alert("停止这个周期习惯？", isPresented: Binding(
-                get: { ruleToDelete != nil },
-                set: { if !$0 { ruleToDelete = nil } }
-            )) {
-                Button("取消", role: .cancel) { ruleToDelete = nil }
-                Button("停止重复", role: .destructive) {
-                    if let rule = ruleToDelete {
-                        store.deleteRecurringRule(id: rule.id)
-                    }
-                    ruleToDelete = nil
-                }
-            } message: {
-                Text("停止后不再自动生成新的提醒，今天已出现的事项会保留。")
+    private var rows: [[PlannerData.TaskItem]] {
+        var result: [[PlannerData.TaskItem]] = []
+        for task in store.todayHabits {
+            if let last = result.last, last.count == 1, last[0].text.count <= 8,
+               task.text.count <= 8, typeSize <= .large {
+                result[result.count - 1].append(task)
+            } else {
+                result.append([task])
             }
         }
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
+        return result
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(rows, id: \.first?.id) { pair in
+                HStack(spacing: 6) {
+                    ForEach(pair) { item in
+                        PlannerTaskRow(item: item, check: {
+                            store.toggleTodayHabit(id: item.id)
+                        }, edit: { selected = item })
+                    }
+                }
+            }
+        }
+        .confirmationDialog(selected?.text ?? "", isPresented: Binding(
+            get: { selected != nil }, set: { if !$0 { selected = nil } }
+        ), titleVisibility: .visible, presenting: selected) { item in
+            Button(item.done ? "取消完成" : "标为完成") { store.toggleTodayHabit(id: item.id) }
+            Button("跳过今天") { store.skipTodayHabit(id: item.id) }
+            if let rule = store.data.recurringTodos.first(where: { $0.text == item.text }) {
+                Button("编辑重复规则") { editing = rule }
+            }
+            Button("往日例行") { history = true }
+            Button("取消", role: .cancel) {}
+        }
+        .sheet(item: $editing) { RecurringRuleEditorSheet(store: store, existing: $0) }
+        .sheet(isPresented: $history) { HabitHistorySheet(store: store, initialDayKey: store.yesterdayKey) }
+    }
+}
+
+struct HabitManager: View {
+    @ObservedObject var store: PlannerStore
+    @State private var add = false
+    @State private var editing: PlannerData.RecurringRule?
+    @State private var history = false
+
+    var body: some View {
+        List {
+            Section("今日例行") {
+                if store.todayHabits.isEmpty {
+                    Text("今天没有安排").foregroundStyle(.secondary)
+                } else {
+                    TodayHabitGrid(store: store).plannerRow(inset: 15)
+                }
+            }
+            Section("重复规则") {
+                ForEach(store.data.recurringTodos) { rule in
+                    Button { editing = rule } label: {
+                        HStack {
+                            Text(rule.text)
+                            Spacer()
+                            Text(rule.frequencyLabel()).font(.subheadline).foregroundStyle(.secondary)
+                            Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+                        }.contentShape(Rectangle())
+                    }.buttonStyle(.plain)
+                }
+                Button { add = true } label: { Label("添加例行", systemImage: "plus") }
+            }
+        }
+        .listStyle(.plain)
+        .navigationTitle("管理例行").navigationBarTitleDisplayMode(.inline)
+        .toolbar { Button("往日例行") { history = true } }
+        .sheet(item: $editing) { RecurringRuleEditorSheet(store: store, existing: $0) }
+        .sheet(isPresented: $add) { RecurringRuleEditorSheet(store: store, existing: nil) }
+        .sheet(isPresented: $history) { HabitHistorySheet(store: store, initialDayKey: store.yesterdayKey) }
     }
 }
 
@@ -466,6 +433,7 @@ struct RecurringRuleEditorSheet: View {
     @State private var startDate: Date = Date()
     @State private var intervalDays: Int = 2
     @State private var phases: [EditablePhase] = []
+    @State private var stopping = false
     @State private var validationError: String?
 
     private struct EditablePhase: Identifiable {
@@ -477,7 +445,7 @@ struct RecurringRuleEditorSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("习惯内容") {
+                Section("例行内容") {
                     TextField("如：喝药 / 洗头 / 健身", text: $text)
                 }
 
@@ -523,6 +491,18 @@ struct RecurringRuleEditorSheet: View {
                     }
                 }
 
+                if let existing {
+                    Section {
+                        Button("停止重复", role: .destructive) { stopping = true }
+                            .confirmationDialog("停止重复？已经生成的记录会保留。", isPresented: $stopping, titleVisibility: .visible) {
+                                Button("停止重复", role: .destructive) {
+                                    store.deleteRecurringRule(id: existing.id)
+                                    dismiss()
+                                }
+                            }
+                    }
+                }
+
                 if let validationError {
                     Section {
                         Text(validationError)
@@ -533,7 +513,7 @@ struct RecurringRuleEditorSheet: View {
             }
             .scrollContentBackground(.hidden)
             .background(HealthTheme.bg)
-            .navigationTitle(existing == nil ? "新增习惯" : "编辑习惯")
+            .navigationTitle(existing == nil ? "新增例行" : "编辑例行")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -596,208 +576,7 @@ struct RecurringRuleEditorSheet: View {
     }
 }
 
-// MARK: - 5. Previous Week Unfinished Todos Recovery Sheet
-
-struct PreviousWeekTodosSheet: View {
-    @ObservedObject var store: PlannerStore
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        let items = store.previousWeekUnfinishedTodos
-
-        NavigationStack {
-            Group {
-                if items.isEmpty {
-                    VStack(spacing: 10) {
-                        Image(systemName: "checkmark.circle")
-                            .font(.system(size: 36))
-                            .foregroundColor(HealthTheme.accent)
-                        Text("上周未完成项已全部处理")
-                            .font(.system(size: 15, weight: .medium))
-                            .foregroundColor(HealthTheme.ink2)
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else {
-                    List {
-                        Section {
-                            ForEach(items) { item in
-                                HStack(spacing: 10) {
-                                    Text(item.text)
-                                        .font(.system(size: 14.5))
-                                        .foregroundColor(HealthTheme.ink)
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-
-                                    Button("移入本周") {
-                                        store.pullPreviousWeekTodo(id: item.id)
-                                    }
-                                    .font(.system(size: 12.5, weight: .semibold))
-                                    .foregroundColor(HealthTheme.accent)
-                                    .padding(.horizontal, 10)
-                                    .padding(.vertical, 5)
-                                    .background(HealthTheme.accentSoft)
-                                    .clipShape(Capsule())
-                                    .buttonStyle(.plain)
-                                }
-                                .swipeActions(edge: .trailing) {
-                                    Button("放弃", role: .destructive) {
-                                        store.dismissPreviousWeekTodo(id: item.id)
-                                    }
-                                }
-                            }
-                        } footer: {
-                            Text("本周待办默认每周自动刷新。这里只保留上周遗留项供你按需捡回，不需要做的直接忽略即可。")
-                        }
-                    }
-                    .scrollContentBackground(.hidden)
-                }
-            }
-            .background(HealthTheme.bg.ignoresSafeArea())
-            .navigationTitle("上周未完成待办")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("完成") { dismiss() }
-                }
-            }
-        }
-        .presentationDetents([.medium])
-        .presentationDragIndicator(.visible)
-    }
-}
-
-// MARK: - 6. Edit Text Item Sheet (Week Goal / Todo)
-
-struct EditTextItemSheet: View {
-    @ObservedObject var store: PlannerStore
-    let target: TextItemEditTarget
-
-    @Environment(\.dismiss) private var dismiss
-    @State private var text: String = ""
-    @FocusState private var focused: Bool
-
-    var body: some View {
-        NavigationStack {
-            VStack(alignment: .leading, spacing: 14) {
-                TextField("内容", text: $text, axis: .vertical)
-                    .lineLimit(1...4)
-                    .font(.system(size: 16))
-                    .foregroundColor(HealthTheme.ink)
-                    .padding(12)
-                    .background(HealthTheme.panel)
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .stroke(HealthTheme.accent.opacity(0.4), lineWidth: 1)
-                    )
-                    .focused($focused)
-
-                Spacer()
-            }
-            .padding(16)
-            .background(HealthTheme.bg.ignoresSafeArea())
-            .navigationTitle(target.title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("保存") {
-                        save()
-                    }
-                    .fontWeight(.semibold)
-                    .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                }
-            }
-            .onAppear {
-                text = target.initialText
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-                    focused = true
-                }
-            }
-        }
-        .presentationDetents([.height(220)])
-        .presentationDragIndicator(.visible)
-    }
-
-    private func save() {
-        let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !clean.isEmpty else { return }
-        switch target {
-        case .weekGoal(let id, let weekKey, _):
-            store.updateWeekGoal(id: id, text: clean, weekKey: weekKey)
-        case .weekTodo(let id, _):
-            store.updateCurrentWeekTodo(id: id, text: clean)
-        case .longTodo(let id, _):
-            store.updateLongTodo(id: id, text: clean)
-        }
-        dismiss()
-    }
-}
-
-// MARK: - 7. Native Drag-to-Reorder Sheet
-
-struct ReorderItemsSheet: View {
-    @ObservedObject var store: PlannerStore
-    let target: ReorderListTarget
-    @Environment(\.dismiss) private var dismiss
-
-    private var items: [PlannerData.TaskItem] {
-        switch target {
-        case .weekGoals(let weekKey):
-            return store.weekGoals(for: weekKey)
-        case .currentWeekTodos:
-            return store.currentWeekTodos
-        case .longTodos:
-            return store.longTodos
-        }
-    }
-
-    var body: some View {
-        NavigationStack {
-            List {
-                ForEach(items) { item in
-                    HStack(spacing: 10) {
-                        Image(systemName: item.done ? "checkmark.circle.fill" : "circle")
-                            .font(.system(size: 14))
-                            .foregroundColor(item.done ? HealthTheme.accent : HealthTheme.ink3)
-                        Text(item.text)
-                            .font(.system(size: 14.5))
-                            .foregroundColor(item.done ? HealthTheme.ink3 : HealthTheme.ink)
-                            .strikethrough(item.done)
-                            .lineLimit(2)
-                    }
-                    .padding(.vertical, 2)
-                }
-                .onMove { source, destination in
-                    switch target {
-                    case .weekGoals(let weekKey):
-                        store.moveWeekGoals(weekKey: weekKey, from: source, to: destination)
-                    case .currentWeekTodos:
-                        store.moveCurrentWeekTodos(from: source, to: destination)
-                    case .longTodos:
-                        store.moveLongTodos(from: source, to: destination)
-                    }
-                }
-            }
-            .environment(\.editMode, .constant(.active))
-            .scrollContentBackground(.hidden)
-            .background(HealthTheme.bg.ignoresSafeArea())
-            .navigationTitle(target.title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("完成") { dismiss() }
-                        .fontWeight(.semibold)
-                }
-            }
-        }
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
-    }
-}
-
-// MARK: - 8. Daily Habit History Sheet (往日例行完成情况)
+// MARK: - 5. Daily Habit History Sheet (往日例行完成情况)
 
 struct HabitHistorySheet: View {
     @ObservedObject var store: PlannerStore
@@ -1088,11 +867,8 @@ struct HabitHistorySheet: View {
             }
 
             if snapshot.totalCount > 0 {
-                PlannerProgressBar(
-                    label: "当日例行完成度",
-                    percent: snapshot.completionPercent,
-                    fraction: snapshot.completionFraction
-                )
+                ProgressView(value: snapshot.completionFraction)
+                    .accessibilityLabel("当日例行完成度")
 
                 VStack(spacing: 2) {
                     ForEach(snapshot.items) { item in

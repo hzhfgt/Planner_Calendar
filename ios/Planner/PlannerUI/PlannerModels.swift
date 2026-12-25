@@ -42,10 +42,12 @@ struct PlannerData: Codable, Equatable {
         }
     }
 
-    struct TaskItem: Codable, Equatable, Identifiable {
+    struct TaskItem: Codable, Equatable, Identifiable, PlannerTimedTodo {
         var id: String
         var text: String
         var done: Bool
+        var recentSince: TimeInterval?
+        var finishedAt: TimeInterval?
 
         init(id: String = UUID().uuidString, text: String, done: Bool = false) {
             self.id = id
@@ -155,6 +157,7 @@ struct PlannerData: Codable, Equatable {
     var weeks: [String: WeekPlan]
     var days: [String: DayPlan]
     var todosWeek: [String: [TaskItem]]
+    var recentOrder: [String]?
     var todosLong: [TaskItem]
     var todosDay: [String: DayTodos]
     var recurringTodos: [RecurringRule]
@@ -170,7 +173,7 @@ struct PlannerData: Codable, Equatable {
     )
 
     private enum CodingKeys: String, CodingKey {
-        case goals, weeks, days, todosWeek, todosLong, todosDay, recurringTodos
+        case goals, weeks, days, todosWeek, todosLong, todosDay, recurringTodos, recentOrder
     }
 
     init(
@@ -197,6 +200,7 @@ struct PlannerData: Codable, Equatable {
         weeks = try c.decode([String: WeekPlan].self, forKey: .weeks)
         days = try c.decode([String: DayPlan].self, forKey: .days)
         todosWeek = try c.decode([String: [TaskItem]].self, forKey: .todosWeek)
+        recentOrder = try c.decodeIfPresent([String].self, forKey: .recentOrder)
         todosLong = try c.decode([TaskItem].self, forKey: .todosLong)
         todosDay = try c.decodeIfPresent([String: DayTodos].self, forKey: .todosDay) ?? [:]
         recurringTodos = try c.decodeIfPresent([RecurringRule].self, forKey: .recurringTodos) ?? []
@@ -263,6 +267,8 @@ extension PlannerData {
             out.todosWeek[key] = try validateTasks(todosWeek[key] ?? [], sharedIds: &todoIds)
         }
 
+        var seen = Set<String>()
+        out.recentOrder = recentOrder?.filter { todoIds.contains($0) && seen.insert($0).inserted }
         out.todosLong = try validateTasks(todosLong, sharedIds: &todoIds)
 
         for key in todosDay.keys.sorted() {
@@ -308,6 +314,114 @@ extension PlannerData {
         }
 
         return out
+    }
+}
+
+// MARK: - Rolling todos
+
+enum TodoList: String, CaseIterable, Identifiable {
+    case recent = "近期"
+    case long = "长期"
+    var id: Self { self }
+}
+
+extension PlannerData {
+    struct HistoryEntry: Identifiable {
+        let item: TaskItem
+        let week: String?
+        var id: String { item.id }
+        var date: Date? {
+            item.done ? item.finishedAt.map(Date.init(timeIntervalSince1970:)) : item.fadesAt
+        }
+    }
+
+    // Legacy files have no creation time. Only this week's open tasks get a
+    // fresh window. Never reset a timestamp or manufacture historical dates.
+    mutating func prepareRecentTodos(at now: Date, calendar: Calendar = PlannerCalendar.gregorian()) {
+        let current = PlannerCalendar.weekKey(from: now, calendar: calendar)
+        for key in todosWeek.keys where key >= current {
+            guard var tasks = todosWeek[key], let monday = PlannerCalendar.monday(ofWeekKey: key, calendar: calendar) else { continue }
+            for index in tasks.indices where !tasks[index].done && tasks[index].recentSince == nil {
+                tasks[index].recentSince = (key == current ? now : monday).timeIntervalSince1970
+            }
+            todosWeek[key] = tasks
+        }
+        if recentOrder == nil { recentOrder = [] }
+    }
+
+    func recentTodos(at date: Date) -> [TaskItem] {
+        TaskItem.recent(in: todosWeek, order: recentOrder, at: date)
+    }
+
+    func history(completed: Bool, at date: Date) -> [HistoryEntry] {
+        var entries: [HistoryEntry] = []
+        for week in todosWeek.keys.sorted(by: >) {
+            for item in todosWeek[week] ?? [] where item.done == completed {
+                if !completed, let end = item.fadesAt, end > date { continue }
+                entries.append(HistoryEntry(item: item, week: week))
+            }
+        }
+        if completed {
+            entries += todosLong.filter(\.done).map { HistoryEntry(item: $0, week: nil) }
+        }
+        return entries.sorted {
+            ($0.date ?? $0.week.flatMap { PlannerCalendar.monday(ofWeekKey: $0) } ?? .distantPast) >
+            ($1.date ?? $1.week.flatMap { PlannerCalendar.monday(ofWeekKey: $0) } ?? .distantPast)
+        }
+    }
+
+    mutating func editTodo(id: String, change: (inout TaskItem) -> Void) {
+        if let i = todosLong.firstIndex(where: { $0.id == id }) {
+            change(&todosLong[i])
+        } else if let key = todoWeek(id: id), let i = todosWeek[key]?.firstIndex(where: { $0.id == id }) {
+            change(&todosWeek[key]![i])
+        }
+    }
+
+    private func todoWeek(id: String) -> String? {
+        todosWeek.first { $0.value.contains { $0.id == id } }?.key
+    }
+
+    @discardableResult
+    mutating func removeTodo(id: String) -> TaskItem? {
+        if let i = todosLong.firstIndex(where: { $0.id == id }) {
+            return todosLong.remove(at: i)
+        }
+        guard let key = todoWeek(id: id), let index = todosWeek[key]?.firstIndex(where: { $0.id == id }) else { return nil }
+        let removed = todosWeek[key]?.remove(at: index)
+        if todosWeek[key]?.isEmpty == true { todosWeek.removeValue(forKey: key) }
+        recentOrder?.removeAll { $0 == id }
+        return removed
+    }
+
+    mutating func insertTodo(_ item: TaskItem, into list: TodoList, at date: Date) {
+        var task = item
+        task.done = false
+        task.finishedAt = nil
+        task.recentSince = list == .recent ? date.timeIntervalSince1970 : nil
+        if list == .recent {
+            let key = PlannerCalendar.weekKey(from: date)
+            todosWeek[key, default: []].insert(task, at: 0)
+            recentOrder = [task.id] + (recentOrder ?? [])
+        } else {
+            todosLong.append(task)
+        }
+    }
+
+    mutating func moveTodo(id: String, into list: TodoList, at date: Date, text: String? = nil) {
+        guard var item = removeTodo(id: id) else { return }
+        if let text { item.text = text }
+        insertTodo(item, into: list, at: date)
+    }
+
+    mutating func addGoals(week: String, text: String, fromLong ids: Set<String>) {
+        var goals = weeks[week]?.goals ?? []
+        if !text.isEmpty { goals.append(TaskItem(text: text)) }
+        for item in todosLong where ids.contains(item.id) && !item.done {
+            goals.append(TaskItem(text: item.text))
+        }
+        todosLong.removeAll { ids.contains($0.id) && !$0.done }
+        if !goals.isEmpty { weeks[week] = WeekPlan(goals: goals) }
     }
 }
 

@@ -109,6 +109,12 @@ final class AppBackupCoordinator: ObservableObject {
         isBusy = true
         defer { isBusy = false }
 
+        if let original = plan.originalPlanner, original != plannerStore.data {
+            throw AppBackupError.stalePreview
+        }
+        if let original = plan.originalHealth, original != healthStore.data {
+            throw AppBackupError.stalePreview
+        }
         if let mergedPlanner = plan.mergedPlanner {
             try await plannerStore.applyMergedBackup(mergedPlanner)
         }

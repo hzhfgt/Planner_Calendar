@@ -76,14 +76,9 @@ final class HealthStore: ObservableObject {
     }
 
     func loadIfNeeded() async {
-        if hasLoadedFromDisk {
-            await syncSteps(requestPermission: false)
-            return
-        }
         await loadFromDiskOnly()
-        if hasLoadedFromDisk {
-            await syncSteps(requestPermission: true)
-        }
+        // Only request permission after an explicit tap on steps or in Settings.
+        await syncSteps(requestPermission: false)
     }
 
     /// Loads health data from disk without prompting for HealthKit authorization.
@@ -170,13 +165,16 @@ final class HealthStore: ObservableObject {
         }
         do {
             let recent = try await stepsService.fetchRecentSteps(days: 7)
-            var merged = stepsByDay
-            for (day, steps) in recent {
-                merged[day] = steps
+            var readings = recent
+            let key = selectedDateKey
+            if readings[key] == nil {
+                readings[key] = try await stepsService.fetchSteps(forDayKey: key)
             }
-            if !recent.keys.contains(selectedDateKey) {
-                let single = try await stepsService.fetchSteps(forDayKey: selectedDateKey)
-                merged[selectedDateKey] = single
+            var merged = stepsByDay
+            // No HealthKit samples (including denied access) must not erase
+            // nonzero readings imported from another device.
+            for (day, steps) in readings where steps > 0 {
+                merged[day] = steps
             }
             stepsByDay = merged
             if data.cachedSteps != merged {
@@ -192,11 +190,13 @@ final class HealthStore: ObservableObject {
     private func refreshStepsForSelectedDay() async {
         guard hasLoadedFromDisk, stepsService.isAvailable else { return }
         do {
-            let steps = try await stepsService.fetchSteps(forDayKey: selectedDateKey)
-            stepsByDay[selectedDateKey] = steps
-            if data.cachedSteps[selectedDateKey] != steps {
+            let key = selectedDateKey
+            let steps = try await stepsService.fetchSteps(forDayKey: key)
+            guard steps > 0 else { return }
+            stepsByDay[key] = steps
+            if data.cachedSteps[key] != steps {
                 var updated = data
-                updated.cachedSteps[selectedDateKey] = steps
+                updated.cachedSteps[key] = steps
                 await persist(updated, silent: true)
             }
         } catch {}
@@ -233,7 +233,8 @@ final class HealthStore: ObservableObject {
 
     // MARK: - Meals & AI
 
-    func submitMeal(image: UIImage?, description: String, manualCalories: Int? = nil) async {
+    func submitMeal(image: UIImage?, description: String, manualCalories: Int? = nil, slot: String? = nil) async {
+        let dateKey = selectedDateKey
         let cleanDesc = description.trimmingCharacters(in: .whitespacesAndNewlines)
         guard image != nil || !cleanDesc.isEmpty else { return }
 
@@ -249,9 +250,9 @@ final class HealthStore: ObservableObject {
         let initialTitle: String
         if let manualCalories {
             initialTitle = cleanDesc.isEmpty ? "餐食记录" : String(cleanDesc.prefix(16))
-            let meal = MealEntry(
+            var meal = MealEntry(
                 id: mealId,
-                dateKey: selectedDateKey,
+                dateKey: dateKey,
                 createdAt: Date(),
                 photoFilename: photoFilename,
                 userDescription: cleanDesc,
@@ -259,6 +260,7 @@ final class HealthStore: ObservableObject {
                 calories: manualCalories,
                 status: .ready
             )
+            meal.slot = slot
             var next = data
             next.meals.insert(meal, at: 0)
             if await persist(next) {
@@ -268,9 +270,9 @@ final class HealthStore: ObservableObject {
         }
 
         initialTitle = cleanDesc.isEmpty ? "正在识别餐食…" : String(cleanDesc.prefix(16))
-        let placeholder = MealEntry(
+        var placeholder = MealEntry(
             id: mealId,
-            dateKey: selectedDateKey,
+            dateKey: dateKey,
             createdAt: Date(),
             photoFilename: photoFilename,
             userDescription: cleanDesc,
@@ -278,6 +280,7 @@ final class HealthStore: ObservableObject {
             calories: 0,
             status: .analyzing
         )
+        placeholder.slot = slot
         var next = data
         next.meals.insert(placeholder, at: 0)
         guard await persist(next) else { return }
@@ -346,11 +349,12 @@ final class HealthStore: ObservableObject {
         }
     }
 
-    func updateMeal(id: String, title: String, calories: Int, description: String) async {
+    func updateMeal(id: String, title: String, calories: Int, description: String, slot: String?) async {
         var next = data
         guard let idx = next.meals.firstIndex(where: { $0.id == id }) else { return }
         let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
         next.meals[idx].title = trimmedTitle.isEmpty ? "餐食记录" : trimmedTitle
+        next.meals[idx].slot = slot
         next.meals[idx].calories = max(0, min(20000, calories))
         next.meals[idx].userDescription = description.trimmingCharacters(in: .whitespacesAndNewlines)
         next.meals[idx].status = .ready

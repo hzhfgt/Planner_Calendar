@@ -102,6 +102,7 @@ enum MealAnalysisStatus: String, Codable, Equatable {
 }
 
 struct MealEntry: Codable, Equatable, Identifiable {
+    var slot: String?
     let id: String
     let dateKey: String
     let createdAt: Date

@@ -219,11 +219,13 @@ enum PlannerDataError: LocalizedError {
 }
 
 extension PlannerData {
+    static let maxTextLength = 100_000
+
     func validated(calendar: Calendar = PlannerCalendar.gregorian()) throws -> PlannerData {
         var out = PlannerData.empty
 
         func validId(_ s: String) -> Bool { !s.isEmpty && s.count <= 200 }
-        func validText(_ s: String) -> Bool { s.count <= 100_000 }
+        func validText(_ s: String) -> Bool { s.count <= Self.maxTextLength }
 
         var goalIds = Set<String>()
         out.goals = try goals.map { g in
@@ -412,6 +414,18 @@ extension PlannerData {
         guard var item = removeTodo(id: id) else { return }
         if let text { item.text = text }
         insertTodo(item, into: list, at: date)
+    }
+
+    mutating func moveTodoToTodayFocus(id: String, text: String, replacing expected: String, at date: Date) -> Bool {
+        let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let key = PlannerCalendar.dayKey(from: date)
+        // Both the current focus and a recent task's eligibility can change while a dialog is open.
+        guard !clean.isEmpty, clean.count <= Self.maxTextLength, (days[key]?.mit ?? "") == expected,
+              todosLong.contains(where: { $0.id == id && !$0.done }) ||
+              recentTodos(at: date).contains(where: { $0.id == id }) else { return false }
+        removeTodo(id: id)
+        days[key] = DayPlan(mit: clean)
+        return true
     }
 
     mutating func addGoals(week: String, text: String, fromLong ids: Set<String>) {

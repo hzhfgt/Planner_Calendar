@@ -197,6 +197,31 @@ private enum PlannerNativeDataTests {
         check(rollingWidget.summary(at: monday).todos.map(\.id) == ["t-cur", "new"], "widget matches cross-week order")
         check(rollingWidget.refreshDates(from: monday).contains(end) &&
               rollingWidget.summary(at: end).todos.map(\.id) == ["new"], "widget schedules exact fade time")
+
+        var focus = migrated
+        let today = PlannerCalendar.dayKey(from: monday)
+        for id in ["missing", "ldone", "oldDone", "t-cur"] {
+            check(!focus.moveTodoToTodayFocus(id: id, text: "不可移入", replacing: "", at: end) && focus == migrated,
+                  "missing, completed and expired tasks cannot move to focus: \(id)")
+        }
+        for invalid in [" \n", String(repeating: "A", count: PlannerData.maxTextLength + 1)] {
+            check(!focus.moveTodoToTodayFocus(id: "tl1", text: invalid, replacing: "", at: monday) && focus == migrated,
+                  "invalid edits do not consume a todo")
+        }
+        check(focus.moveTodoToTodayFocus(id: "t-cur", text: "  更新后的焦点  ", replacing: "", at: monday) &&
+              focus.days[today]?.mit == "更新后的焦点" && focus.recentOrder == ["new"] &&
+              focus.todosWeek["2026-W48"] == nil, "moving an active prior-week task clears its bucket and order")
+        try await files.write(String(decoding: JSONEncoder().encode(focus.validated()), as: UTF8.self))
+        let focusedWidget = try PlannerWidgetStore.read(from: widgetDir).summary(at: monday)
+        check(focusedWidget.today == "更新后的焦点" && focusedWidget.todos.map(\.id) == ["new"],
+              "one save updates both focus and recent widgets")
+        check(!focus.moveTodoToTodayFocus(id: "tl1", text: "整理照片", replacing: "", at: monday) &&
+              focus.days[today]?.mit == "更新后的焦点", "stale confirmation cannot overwrite a different focus")
+        check(focus.moveTodoToTodayFocus(id: "tl1", text: "整理照片", replacing: "更新后的焦点", at: monday) &&
+              focus.days[today]?.mit == "整理照片" && focus.todosLong.map(\.id) == ["ldone"] &&
+              focus.days["2026-11-27"] == migrated.days["2026-11-27"] && focus.weeks == migrated.weeks,
+              "moving a long task replaces only today's focus and removes just the chosen todo")
+
         migrated.moveTodo(id: "t-cur", into: .recent, at: end)
         check(migrated.recentTodos(at: end).first?.recentSince == end.timeIntervalSince1970, "recovery starts a new window")
         migrated.moveTodo(id: "t-cur", into: .long, at: end)

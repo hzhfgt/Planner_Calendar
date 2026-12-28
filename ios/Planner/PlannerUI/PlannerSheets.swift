@@ -1,6 +1,6 @@
 import SwiftUI
 
-// MARK: - 1. Day MIT Editor Sheet (with Quick-Pick from Week Goals)
+// MARK: - 1. Day MIT Editor Sheet
 
 struct DayMITEditorSheet: View {
     @ObservedObject var store: PlannerStore
@@ -9,6 +9,8 @@ struct DayMITEditorSheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @State private var text: String = ""
+    @State private var source: TodoList?
+    @State private var query = ""
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -48,7 +50,23 @@ struct DayMITEditorSheet: View {
                         }
                     }
 
-                    if !weekGoals.isEmpty {
+                    if isToday {
+                        Picker("焦点来源", selection: $source) {
+                            Text("本周目标").tag(nil as TodoList?)
+                            ForEach(TodoList.allCases) { list in
+                                Text("\(list.rawValue)待办").tag(Optional(list))
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                        .onChange(of: source) { _ in
+                            focused = false
+                            query = ""
+                        }
+                    }
+
+                    if isToday, let source {
+                        todoChoices(source)
+                    } else if !weekGoals.isEmpty {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("从本周目标快速填入")
                                 .font(.system(size: 12.5, weight: .semibold))
@@ -59,29 +77,14 @@ struct DayMITEditorSheet: View {
                                     Button {
                                         text = goal.text
                                     } label: {
-                                        HStack(spacing: 8) {
-                                            Image(systemName: goal.done ? "checkmark.circle.fill" : "arrow.up.left.circle")
-                                                .font(.system(size: 14))
-                                                .foregroundColor(goal.done ? HealthTheme.ink3 : HealthTheme.accent)
-                                            Text(goal.text)
-                                                .font(.system(size: 14))
-                                                .foregroundColor(goal.done ? HealthTheme.ink3 : HealthTheme.ink)
-                                                .multilineTextAlignment(.leading)
-                                                .frame(maxWidth: .infinity, alignment: .leading)
-                                        }
-                                        .padding(.horizontal, 12)
-                                        .padding(.vertical, 10)
-                                        .background(HealthTheme.panel)
-                                        .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
-                                        .overlay(
-                                            RoundedRectangle(cornerRadius: 11, style: .continuous)
-                                                .stroke(HealthTheme.line, lineWidth: 1)
-                                        )
+                                        choice(goal, move: false)
                                     }
                                     .buttonStyle(.plain)
                                 }
                             }
                         }
+                    } else if isToday {
+                        Text("暂无本周目标").font(.subheadline).foregroundStyle(.secondary)
                     }
                 }
                 .padding(16)
@@ -103,13 +106,58 @@ struct DayMITEditorSheet: View {
             }
             .onAppear {
                 text = store.dayMIT(for: dayKey)
+                if isToday && weekGoals.isEmpty {
+                    source = store.recentTodos.isEmpty && !store.longTodos.isEmpty ? .long : .recent
+                }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
                     focused = true
                 }
             }
+            .scrollDismissesKeyboard(.interactively)
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
+    }
+
+    private func todoChoices(_ list: TodoList) -> some View {
+        let items = list == .recent ? store.recentTodos : store.longTodos
+        let matches = items.filter { query.isEmpty || $0.text.localizedCaseInsensitiveContains(query) }
+        return LazyVStack(alignment: .leading, spacing: 6) {
+            if items.count > 8 || !query.isEmpty { PlannerSearch(query: $query) }
+            if matches.isEmpty {
+                Text(query.isEmpty ? "暂无\(list.rawValue)待办" : "没有匹配的待办")
+                    .font(.subheadline).foregroundStyle(.secondary)
+            }
+            ForEach(matches) { task in
+                MoveTodoToFocusButton(store: store, id: task.id, text: task.text, list: list,
+                                      draft: text, onMoved: { dismiss() }) {
+                    choice(task, move: true)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private func choice(_ item: PlannerData.TaskItem, move: Bool) -> some View {
+        HStack(spacing: 8) {
+            if !move {
+                Image(systemName: item.done ? "checkmark.circle.fill" : "arrow.up.left.circle")
+                    .foregroundStyle(item.done ? HealthTheme.ink3 : HealthTheme.accent)
+            }
+            Text(item.text)
+                .foregroundStyle(item.done ? HealthTheme.ink3 : HealthTheme.ink)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if move {
+                Text("移入").fontWeight(.medium).foregroundStyle(HealthTheme.accent).fixedSize()
+            }
+        }
+        .font(.subheadline)
+        .padding(.horizontal, 12).padding(.vertical, 10)
+        .frame(minHeight: 44)
+        .background(HealthTheme.panel, in: RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(HealthTheme.line))
+        .contentShape(Rectangle())
     }
 }
 

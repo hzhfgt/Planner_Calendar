@@ -420,6 +420,15 @@ final class PlannerStore: ObservableObject {
         }
     }
 
+    func moveTodoToTodayFocus(id: String, text: String, replacing expected: String) -> Bool {
+        tickClock()
+        var moved = false
+        mutate(toast: "已移入今日焦点") { draft in
+            moved = draft.moveTodoToTodayFocus(id: id, text: text, replacing: expected, at: now)
+        }
+        return moved
+    }
+
     func promoteToGoal(id: String, text: String) {
         let key = currentWeekKey
         mutate(toast: "已转为本周目标") { draft in

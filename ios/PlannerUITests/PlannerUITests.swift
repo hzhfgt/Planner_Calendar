@@ -158,6 +158,58 @@ final class PlannerUITests: XCTestCase {
     }
 
     @MainActor
+    func testNativeMoveTodosToFocus() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+        app.launch()
+        func tap(_ title: String) {
+            let button = app.buttons[title].firstMatch
+            XCTAssertTrue(button.waitForExistence(timeout: 5), title)
+            button.tap()
+        }
+        let focus = app.buttons["todayFocus"]
+        XCTAssertTrue(focus.waitForExistence(timeout: 8))
+        try XCTSkipUnless(focus.label == "轻点设定今日焦点", "Only run with an unset daily focus.")
+        XCTAssertGreaterThanOrEqual(focus.frame.height, 80)
+        let recent = "Recent" + UUID().uuidString.prefix(5)
+        let long = "Long" + UUID().uuidString.prefix(5)
+        let input = app.textFields["todoInput"]
+        input.tap()
+        input.typeText(recent + "\n")
+        app.segmentedControls.buttons["长期"].tap()
+        input.typeText(long + "\n")
+
+        focus.tap()
+        let sources = app.segmentedControls
+        XCTAssertTrue(sources.buttons["近期待办"].waitForExistence(timeout: 4))
+        sources.buttons["长期待办"].tap()
+        let longChoice = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", long)).firstMatch
+        XCTAssertTrue(longChoice.waitForExistence(timeout: 3))
+        sources.buttons["近期待办"].tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", recent)).firstMatch.tap()
+        tap("移入今日焦点")
+        XCTAssertTrue(focus.wait(for: \.label, toEqual: recent, timeout: 4))
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label == %@", recent)).count, 1)
+
+        tap("更多")
+        tap("长期待办")
+        tap(long)
+        tap("移入今日焦点")
+        XCTAssertTrue(app.buttons["替换今日焦点"].waitForExistence(timeout: 4))
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.2)).tap()
+        tap("移入今日焦点")
+        tap("替换今日焦点")
+        XCTAssertTrue(app.buttons[long].waitForNonExistence(timeout: 4))
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(focus.wait(for: \.label, toEqual: long, timeout: 5))
+        focus.tap()
+        tap("清空这一天")
+        tap("保存")
+        XCTAssertTrue(focus.wait(for: \.label, toEqual: "轻点设定今日焦点", timeout: 4))
+    }
+
+    @MainActor
     func testNativeDragAndRestore() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]

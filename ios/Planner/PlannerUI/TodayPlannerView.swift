@@ -52,40 +52,46 @@ struct TodayPlannerView: View {
 
     private var focus: some View {
         let todayFocus = store.todayMIT.trimmingCharacters(in: .whitespacesAndNewlines)
-        return VStack(alignment: .leading, spacing: 1) {
+        let date = Text(PlannerCalendar.headerDateLabel(for: store.now))
+            .font(.subheadline).foregroundStyle(HealthTheme.ink2)
+        return VStack(spacing: 0) {
             HStack(spacing: 6) {
-                Image(systemName: "sun.max")
-                Text("今日焦点").bold()
+                Image(systemName: "sun.max.fill").foregroundStyle(HealthTheme.gold)
+                Text("今日焦点").font(.headline)
                 Spacer()
-                Text(PlannerCalendar.headerDateLabel(for: store.now)).foregroundStyle(HealthTheme.ink2)
+                if !typeSize.isAccessibilitySize { date }
                 Button(action: more) {
                     Image(systemName: "ellipsis").font(.headline)
-                        .frame(width: 36, height: 42).contentShape(Rectangle())
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("更多")
             }
-            .font(.subheadline)
             .foregroundStyle(HealthTheme.accent)
+            if typeSize.isAccessibilitySize { date.frame(maxWidth: .infinity, alignment: .leading) }
             Button { showFocus = true } label: {
                 Group {
                     if todayFocus.isEmpty {
-                        HStack(spacing: 6) {
+                        HStack(spacing: 8) {
                             Image(systemName: "pencil").accessibilityHidden(true)
                             Text("轻点设定今日焦点")
                         }
-                        .font(.callout).foregroundStyle(HealthTheme.accent)
+                        .font(.title3.weight(.semibold)).foregroundStyle(HealthTheme.accent)
                     } else {
-                        Text(todayFocus).font(.title2.bold()).foregroundStyle(HealthTheme.ink)
+                        Text(todayFocus).font(.title.bold()).foregroundStyle(HealthTheme.ink)
+                            .lineSpacing(4)
                     }
                 }
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.vertical, 12)
+                .frame(maxWidth: .infinity, minHeight: 88, alignment: .center)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityIdentifier("todayFocus")
         }
-        .padding(.horizontal, 20).padding(.top, 6).padding(.bottom, 9)
+        .padding(.horizontal, 20).padding(.top, 6).padding(.bottom, 16)
         .background(Color(red: 0.929, green: 0.961, blue: 0.937))
     }
 
@@ -267,6 +273,10 @@ private struct TodoEditor: View {
                     } label: {
                         Label("移入\(target.rawValue)待办", systemImage: target == .long ? "bookmark" : "clock")
                     }
+                    MoveTodoToFocusButton(store: store, id: item.id, text: clean, list: list,
+                                          onMoved: { dismiss() }) {
+                        Label("移入今日焦点", systemImage: "sun.max")
+                    }
                     if list == .long {
                         Button {
                             store.promoteToGoal(id: item.id, text: clean)
@@ -290,12 +300,60 @@ private struct TodoEditor: View {
             .confirmationDialog("永久删除这条待办？", isPresented: $deleting, titleVisibility: .visible) {
                 Button("删除", role: .destructive) { store.deleteTodo(id: item.id); dismiss() }
             }
-        }.presentationDetents([.medium, .large])
+        }.presentationDetents([.fraction(0.64), .large])
     }
 
     private func timestamp(_ label: String, _ date: Date) -> some View {
         LabeledContent(label, value: date.formatted(date: .numeric, time: .shortened))
             .font(.subheadline).foregroundStyle(.secondary)
+    }
+}
+
+struct MoveTodoToFocusButton<Content: View>: View {
+    @ObservedObject var store: PlannerStore
+    let id: String
+    let text: String
+    let list: TodoList
+    var draft: String? = nil
+    let onMoved: () -> Void
+    @ViewBuilder let label: () -> Content
+    @State private var confirming = false
+    @State private var unavailable = false
+
+    var body: some View {
+        let current = store.todayMIT
+        let replacing = !current.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && current != text
+        Button {
+            if replacing || draft != nil {
+                confirming = true
+            } else {
+                move(replacing: current)
+            }
+        } label: { label() }
+        .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || text.count > PlannerData.maxTextLength)
+        .onChange(of: store.todayKey) { _ in confirming = false }
+        .confirmationDialog(replacing ? "替换今日焦点？" : "移入今日焦点？",
+                            isPresented: $confirming, titleVisibility: .visible) {
+            Button(replacing ? "替换今日焦点" : "移入今日焦点", role: replacing ? .destructive : nil) {
+                move(replacing: current)
+            }
+            Button("取消", role: .cancel) {}
+        } message: {
+            let previous = replacing ? "原焦点：\(current)\n" : ""
+            let unsaved = draft.map { $0 != current && $0 != text } == true ? "\n未保存的修改将丢弃。" : ""
+            Text("\(previous)「\(text)」将从\(list.rawValue)待办移出。\(unsaved)")
+        }
+        .alert("待办或今日焦点已变更，未移入", isPresented: $unavailable) {
+            Button("好", role: .cancel) {}
+        }
+    }
+
+    private func move(replacing current: String) {
+        if store.moveTodoToTodayFocus(id: id, text: text, replacing: current) {
+            onMoved()
+        } else {
+            unavailable = true
+        }
     }
 }
 

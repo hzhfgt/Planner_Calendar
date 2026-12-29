@@ -21,12 +21,12 @@ struct HalfMainline: View {
                         .accessibilityLabel(goal.done ? "已完成" : "未完成")
                     Text(goal.title).fixedSize(horizontal: false, vertical: true)
                 }
-                .foregroundStyle(goal.done ? HealthTheme.ink2 : HealthTheme.accent)
+                .foregroundStyle(goal.done ? AppTheme.ink2 : AppTheme.accent)
             }
         }
-        .font(.subheadline).foregroundStyle(HealthTheme.accent)
+        .font(.subheadline).foregroundStyle(AppTheme.accent)
         .padding(.horizontal, 20).padding(.vertical, 16)
-        .background(Color(red: 0.938, green: 0.965, blue: 0.948))
+        .background(AppTheme.accent.opacity(0.055))
     }
 }
 
@@ -101,32 +101,32 @@ struct WeekPanorama: View {
         return VStack(alignment: .leading, spacing: 9) {
             HStack {
                 Text(current ? "本周" : "第 \(week.weekNumber) 周")
-                    .font(.subheadline.bold()).foregroundStyle(HealthTheme.accent)
+                    .font(.subheadline.bold()).foregroundStyle(AppTheme.accent)
                 Text(week.rangeLabel)
                 Spacer()
-                Text("已完成 \(goals.filter(\.done).count)/\(goals.count)")
+                if let detail = goals.completionLabel { Text("已完成 \(detail)") }
                 Image(systemName: "chevron.right")
             }
-            .font(.caption).foregroundStyle(HealthTheme.ink2)
+            .font(.caption).foregroundStyle(AppTheme.ink2)
             if goals.isEmpty {
                 Text("未制定周目标").foregroundStyle(.secondary)
             }
             ForEach(goals) { goal in
                 HStack(alignment: .firstTextBaseline, spacing: 7) {
                     Image(systemName: goal.done ? "checkmark.circle" : "circle")
-                        .foregroundStyle(goal.done ? HealthTheme.olive : HealthTheme.ink3)
+                        .foregroundStyle(goal.done ? AppTheme.olive : AppTheme.ink3)
                         .accessibilityLabel(goal.done ? "已完成" : "未完成")
                     Text(goal.text)
-                        .foregroundStyle(goal.done ? HealthTheme.ink2 : HealthTheme.ink)
+                        .foregroundStyle(goal.done ? AppTheme.ink2 : AppTheme.ink)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
         .font(.subheadline).multilineTextAlignment(.leading)
         .padding(.horizontal, 10).padding(.vertical, 12)
-        .background(current ? HealthTheme.accentSoft : .clear)
+        .background(current ? AppTheme.accentSoft : .clear)
         .overlay(alignment: .leading) {
-            if current { Rectangle().fill(HealthTheme.accent).frame(width: 3) }
+            if current { Rectangle().fill(AppTheme.accent).frame(width: 3) }
         }
         .clipShape(RoundedRectangle(cornerRadius: 6))
         .padding(.horizontal, 10).contentShape(Rectangle())
@@ -145,34 +145,30 @@ struct HalfYearPlannerView: View {
         let time = PlannerCalendar.elapsedProgress(start: half.startDate(), end: half.exclusiveEndDate(), now: store.now)
         List {
             HalfSelector(half: half) { offset += $0 }.plannerRow(inset: 0)
-            VStack(alignment: .leading, spacing: 10) {
-                Text("半年时间已过 \(time.percent)%").font(.subheadline).foregroundStyle(HealthTheme.gold)
-                TimeSegments(fraction: time.fraction, count: 6)
-            }.padding(.vertical, 14).plannerRow()
             HStack {
-                Text("半年目标").font(.headline)
-                Text("\(goals.filter(\.done).count)/\(goals.count)").font(.caption).foregroundStyle(.secondary)
-                Spacer()
+                PlanHeading(title: "半年目标", detail: goals.isEmpty ? nil : "\(goals.filter(\.done).count)/\(goals.count)",
+                            elapsed: ElapsedTime(time: time, period: "半年", segments: 6))
                 Button { add = true } label: { Image(systemName: "plus").frame(width: 44, height: 44) }
-                    .accessibilityLabel("添加半年目标").buttonStyle(.plain)
+                    .accessibilityLabel("添加半年目标").buttonStyle(.plain).foregroundStyle(AppTheme.accent)
             }.plannerRow()
             if goals.isEmpty {
                 Button("添加半年目标") { add = true }.padding(.vertical, 16).plannerRow()
             }
             ForEach(goals) { goal in
-                HStack(alignment: .top) {
+                HStack(alignment: .top, spacing: 0) {
                     PlannerCheckCircle(done: goal.done) { store.toggleHalfGoal(id: goal.id) }
                     Button { editor = goal } label: {
                         VStack(alignment: .leading, spacing: 6) {
-                            Text(goal.title).strikethrough(goal.done)
+                            Text(goal.title).font(.callout)
+                                .foregroundStyle(goal.done ? AppTheme.muted : AppTheme.ink)
                             if !goal.note.isEmpty {
                                 Text(goal.note).font(.subheadline).foregroundStyle(.secondary)
                             }
                         }
                         .multilineTextAlignment(.leading).padding(.vertical, 9)
-                        .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
                     }.buttonStyle(.plain)
-                }.padding(.vertical, 5)
+                }.padding(.vertical, 5).plannerRow(inset: PlannerTaskRow.inset)
             }
         }
         .plannerList()

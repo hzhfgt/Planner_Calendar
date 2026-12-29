@@ -23,18 +23,18 @@ struct DayMITEditorSheet: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(isToday ? "今天最重要的一件事" : "\(PlannerCalendar.shortDayLabel(forDayKey: dayKey)) · 焦点")
                             .font(.system(size: 13, weight: .semibold))
-                            .foregroundColor(HealthTheme.ink2)
+                            .foregroundColor(AppTheme.ink2)
 
                         TextField("只定下这一天最核心的一件事", text: $text, axis: .vertical)
                             .lineLimit(2...5)
                             .font(.system(size: 16, weight: .medium))
-                            .foregroundColor(HealthTheme.ink)
+                            .foregroundColor(AppTheme.ink)
                             .padding(12)
-                            .background(HealthTheme.panel)
+                            .background(AppTheme.panel)
                             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                             .overlay(
                                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                    .stroke(HealthTheme.accent.opacity(0.4), lineWidth: 1)
+                                    .stroke(AppTheme.accent.opacity(0.4), lineWidth: 1)
                             )
                             .focused($focused)
 
@@ -45,7 +45,7 @@ struct DayMITEditorSheet: View {
                                     text = ""
                                 }
                                 .font(.system(size: 12, weight: .medium))
-                                .foregroundColor(HealthTheme.ink3)
+                                .foregroundColor(AppTheme.ink3)
                             }
                         }
                     }
@@ -70,7 +70,7 @@ struct DayMITEditorSheet: View {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("从本周目标快速填入")
                                 .font(.system(size: 12.5, weight: .semibold))
-                                .foregroundColor(HealthTheme.ink3)
+                                .foregroundColor(AppTheme.ink3)
 
                             VStack(spacing: 6) {
                                 ForEach(weekGoals) { goal in
@@ -89,7 +89,7 @@ struct DayMITEditorSheet: View {
                 }
                 .padding(16)
             }
-            .background(HealthTheme.bg.ignoresSafeArea())
+            .background(AppTheme.bg.ignoresSafeArea())
             .navigationTitle(isToday ? "今日焦点" : "安排日焦点")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -142,21 +142,21 @@ struct DayMITEditorSheet: View {
         HStack(spacing: 8) {
             if !move {
                 Image(systemName: item.done ? "checkmark.circle.fill" : "arrow.up.left.circle")
-                    .foregroundStyle(item.done ? HealthTheme.ink3 : HealthTheme.accent)
+                    .foregroundStyle(item.done ? AppTheme.ink3 : AppTheme.accent)
             }
             Text(item.text)
-                .foregroundStyle(item.done ? HealthTheme.ink3 : HealthTheme.ink)
+                .foregroundStyle(item.done ? AppTheme.ink3 : AppTheme.ink)
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if move {
-                Text("移入").fontWeight(.medium).foregroundStyle(HealthTheme.accent).fixedSize()
+                Text("移入").fontWeight(.medium).foregroundStyle(AppTheme.accent).fixedSize()
             }
         }
         .font(.subheadline)
         .padding(.horizontal, 12).padding(.vertical, 10)
         .frame(minHeight: 44)
-        .background(HealthTheme.panel, in: RoundedRectangle(cornerRadius: 8))
-        .overlay(RoundedRectangle(cornerRadius: 8).stroke(HealthTheme.line))
+        .background(AppTheme.panel, in: RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(AppTheme.line))
         .contentShape(Rectangle())
     }
 }
@@ -179,17 +179,17 @@ struct AssignToDaySheet: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("将周目标安排为某天焦点")
                         .font(.system(size: 12, weight: .medium))
-                        .foregroundColor(HealthTheme.ink3)
+                        .foregroundColor(AppTheme.ink3)
                     Text(goalText)
                         .font(.system(size: 16, weight: .semibold))
-                        .foregroundColor(HealthTheme.ink)
+                        .foregroundColor(AppTheme.ink)
                         .lineLimit(3)
                 }
                 .padding(14)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(HealthTheme.panel)
+                .background(AppTheme.panel)
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(HealthTheme.line, lineWidth: 1))
+                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(AppTheme.line, lineWidth: 1))
 
                 if let week {
                     VStack(spacing: 6) {
@@ -214,17 +214,17 @@ struct AssignToDaySheet: View {
                                         Text("\(dayNum)日")
                                             .font(.system(size: 12.5, design: .monospaced))
                                     }
-                                    .foregroundColor(isToday ? HealthTheme.accent : HealthTheme.ink)
+                                    .foregroundColor(isToday ? AppTheme.accent : AppTheme.ink)
                                     .frame(width: 66, alignment: .leading)
 
                                     if existing.isEmpty {
                                         Text("空闲 · 点此安排")
                                             .font(.system(size: 13))
-                                            .foregroundColor(HealthTheme.ink3)
+                                            .foregroundColor(AppTheme.ink3)
                                     } else {
                                         Text("已有：\(existing)")
                                             .font(.system(size: 13))
-                                            .foregroundColor(HealthTheme.ink2)
+                                            .foregroundColor(AppTheme.ink2)
                                             .lineLimit(1)
                                     }
 
@@ -232,15 +232,15 @@ struct AssignToDaySheet: View {
 
                                     Image(systemName: existing.isEmpty ? "plus.circle" : "arrow.triangle.2.circlepath")
                                         .font(.system(size: 14))
-                                        .foregroundColor(existing.isEmpty ? HealthTheme.accent : HealthTheme.gold)
+                                        .foregroundColor(existing.isEmpty ? AppTheme.accent : AppTheme.gold)
                                 }
                                 .padding(.horizontal, 14)
                                 .padding(.vertical, 11)
-                                .background(isToday ? HealthTheme.accentSoft : HealthTheme.panel)
+                                .background(isToday ? AppTheme.accentSoft : AppTheme.panel)
                                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                                 .overlay(
                                     RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                        .stroke(isToday ? HealthTheme.accent.opacity(0.35) : HealthTheme.line, lineWidth: 1)
+                                        .stroke(isToday ? AppTheme.accent.opacity(0.35) : AppTheme.line, lineWidth: 1)
                                 )
                             }
                             .buttonStyle(.plain)
@@ -251,7 +251,7 @@ struct AssignToDaySheet: View {
                 Spacer(minLength: 0)
             }
             .padding(16)
-            .background(HealthTheme.bg.ignoresSafeArea())
+            .background(AppTheme.bg.ignoresSafeArea())
             .navigationTitle("排到某一天")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -321,7 +321,7 @@ struct HalfGoalEditorSheet: View {
                 if isEditing {
                     Section {
                         Toggle("已完成", isOn: $done)
-                            .tint(HealthTheme.accent)
+                            .tint(AppTheme.accent)
                     }
 
                     Section {
@@ -332,7 +332,7 @@ struct HalfGoalEditorSheet: View {
                 }
             }
             .scrollContentBackground(.hidden)
-            .background(HealthTheme.bg)
+            .background(AppTheme.bg)
             .navigationTitle(isEditing ? "编辑半年目标" : "添加半年目标")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -445,7 +445,7 @@ struct HabitManager: View {
                 if store.todayHabits.isEmpty {
                     Text("今天没有安排").foregroundStyle(.secondary)
                 } else {
-                    TodayHabitGrid(store: store).plannerRow(inset: 15)
+                    TodayHabitGrid(store: store).plannerRow(inset: PlannerTaskRow.inset)
                 }
             }
             Section("重复规则") {
@@ -530,7 +530,7 @@ struct RecurringRuleEditorSheet: View {
                             phases.append(EditablePhase(startDate: next, intervalDays: phases.last?.intervalDays ?? intervalDays))
                         } label: {
                             Label("添加下一阶段间隔", systemImage: "plus.circle")
-                                .foregroundColor(HealthTheme.accent)
+                                .foregroundColor(AppTheme.accent)
                         }
                     } header: {
                         Text("阶段调整（可选）")
@@ -555,12 +555,12 @@ struct RecurringRuleEditorSheet: View {
                     Section {
                         Text(validationError)
                             .font(.system(size: 13))
-                            .foregroundColor(HealthTheme.danger)
+                            .foregroundColor(AppTheme.danger)
                     }
                 }
             }
             .scrollContentBackground(.hidden)
-            .background(HealthTheme.bg)
+            .background(AppTheme.bg)
             .navigationTitle(existing == nil ? "新增例行" : "编辑例行")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -694,7 +694,7 @@ struct HabitHistorySheet: View {
                 .padding(.top, 8)
                 .padding(.bottom, 24)
             }
-            .background(HealthTheme.bg.ignoresSafeArea())
+            .background(AppTheme.bg.ignoresSafeArea())
             .navigationTitle("往日例行情况")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -710,7 +710,7 @@ struct HabitHistorySheet: View {
                             Text(showDatePicker ? "收起日历" : "选日期")
                                 .font(.system(size: 13, weight: .medium))
                         }
-                        .foregroundColor(HealthTheme.accent)
+                        .foregroundColor(AppTheme.accent)
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
@@ -733,9 +733,9 @@ struct HabitHistorySheet: View {
                 } label: {
                     Image(systemName: "chevron.left")
                         .font(.system(size: 12, weight: .semibold))
-                        .foregroundColor(HealthTheme.ink2)
+                        .foregroundColor(AppTheme.ink2)
                         .frame(width: 28, height: 28)
-                        .background(HealthTheme.panelSubtle)
+                        .background(AppTheme.panelSubtle)
                         .clipShape(Circle())
                 }
                 .buttonStyle(.plain)
@@ -743,7 +743,7 @@ struct HabitHistorySheet: View {
 
                 Text(weekHeadline)
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundColor(HealthTheme.ink)
+                    .foregroundColor(AppTheme.ink)
                     .monospacedDigit()
 
                 Button {
@@ -751,9 +751,9 @@ struct HabitHistorySheet: View {
                 } label: {
                     Image(systemName: "chevron.right")
                         .font(.system(size: 12, weight: .semibold))
-                        .foregroundColor(canGoNextWeek ? HealthTheme.ink2 : HealthTheme.ink3.opacity(0.35))
+                        .foregroundColor(canGoNextWeek ? AppTheme.ink2 : AppTheme.ink3.opacity(0.35))
                         .frame(width: 28, height: 28)
-                        .background(HealthTheme.panelSubtle)
+                        .background(AppTheme.panelSubtle)
                         .clipShape(Circle())
                 }
                 .buttonStyle(.plain)
@@ -777,7 +777,7 @@ struct HabitHistorySheet: View {
                 }
             }
         }
-        .healthCard(padding: 14)
+        .appCard(padding: 14)
     }
 
     private func quickDayJumpPill(title: String, targetKey: String) -> some View {
@@ -788,10 +788,10 @@ struct HabitHistorySheet: View {
         } label: {
             Text(title)
                 .font(.system(size: 11.5, weight: .semibold))
-                .foregroundColor(HealthTheme.accent)
+                .foregroundColor(AppTheme.accent)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
-                .background(HealthTheme.accentSoft)
+                .background(AppTheme.accentSoft)
                 .clipShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -812,13 +812,13 @@ struct HabitHistorySheet: View {
             VStack(spacing: 4) {
                 Text(PlannerCalendar.weekdayChars[dayIndex])
                     .font(.system(size: 11, weight: .medium))
-                    .foregroundColor(isSelected ? .white.opacity(0.85) : HealthTheme.ink3)
+                    .foregroundColor(isSelected ? .white.opacity(0.85) : AppTheme.ink3)
 
                 Text("\(dayNum)")
                     .font(.system(size: 14, weight: isSelected || isToday ? .bold : .semibold, design: .monospaced))
                     .foregroundColor(
                         isSelected ? .white :
-                        isToday ? HealthTheme.accent : HealthTheme.ink
+                        isToday ? AppTheme.accent : AppTheme.ink
                     )
 
                 if let snap, snap.totalCount > 0 {
@@ -826,15 +826,15 @@ struct HabitHistorySheet: View {
                         .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
                         .foregroundColor(
                             isSelected ? .white.opacity(0.95) :
-                            snap.isAllDone ? HealthTheme.olive :
-                            snap.doneCount > 0 ? HealthTheme.gold : HealthTheme.ink3
+                            snap.isAllDone ? AppTheme.olive :
+                            snap.doneCount > 0 ? AppTheme.gold : AppTheme.ink3
                         )
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                 } else {
                     Text("·")
                         .font(.system(size: 10, weight: .semibold))
-                        .foregroundColor(isSelected ? .white.opacity(0.6) : HealthTheme.ink3.opacity(0.45))
+                        .foregroundColor(isSelected ? .white.opacity(0.6) : AppTheme.ink3.opacity(0.45))
                 }
             }
             .frame(maxWidth: .infinity)
@@ -842,13 +842,13 @@ struct HabitHistorySheet: View {
             .background(
                 RoundedRectangle(cornerRadius: 11, style: .continuous)
                     .fill(
-                        isSelected ? HealthTheme.accent :
-                        isToday ? HealthTheme.accentSoft : HealthTheme.panelSubtle
+                        isSelected ? AppTheme.accent :
+                        isToday ? AppTheme.accentSoft : AppTheme.panelSubtle
                     )
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 11, style: .continuous)
-                    .stroke(isToday && !isSelected ? HealthTheme.accent.opacity(0.4) : Color.clear, lineWidth: 1)
+                    .stroke(isToday && !isSelected ? AppTheme.accent.opacity(0.4) : Color.clear, lineWidth: 1)
             )
             .opacity(isFuture ? 0.35 : 1)
         }
@@ -868,9 +868,9 @@ struct HabitHistorySheet: View {
                 displayedComponents: .date
             )
             .datePickerStyle(.graphical)
-            .tint(HealthTheme.accent)
+            .tint(AppTheme.accent)
         }
-        .healthCard(padding: 12)
+        .appCard(padding: 12)
         .transition(.opacity.combined(with: .move(edge: .top)))
     }
 
@@ -883,15 +883,15 @@ struct HabitHistorySheet: View {
             HStack(alignment: .center, spacing: 7) {
                 Text(PlannerCalendar.shortDayLabel(forDayKey: selectedDayKey))
                     .font(.system(size: 15.5, weight: .bold))
-                    .foregroundColor(HealthTheme.ink)
+                    .foregroundColor(AppTheme.ink)
 
                 if let relTag {
                     Text(relTag)
                         .font(.system(size: 11, weight: .semibold))
-                        .foregroundColor(HealthTheme.accent)
+                        .foregroundColor(AppTheme.accent)
                         .padding(.horizontal, 7)
                         .padding(.vertical, 2)
-                        .background(HealthTheme.accentSoft)
+                        .background(AppTheme.accentSoft)
                         .clipShape(Capsule())
                 }
 
@@ -901,14 +901,14 @@ struct HabitHistorySheet: View {
                     Text(snapshot.isAllDone ? "全部完成 \(snapshot.doneCount)/\(snapshot.totalCount)" : "已完成 \(snapshot.doneCount)/\(snapshot.totalCount)")
                         .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
                         .foregroundColor(
-                            snapshot.isAllDone ? HealthTheme.olive :
-                            snapshot.doneCount > 0 ? HealthTheme.gold : HealthTheme.ink3
+                            snapshot.isAllDone ? AppTheme.olive :
+                            snapshot.doneCount > 0 ? AppTheme.gold : AppTheme.ink3
                         )
                         .padding(.horizontal, 8)
                         .padding(.vertical, 3)
                         .background(
-                            snapshot.isAllDone ? HealthTheme.accentSoft :
-                            snapshot.doneCount > 0 ? HealthTheme.goldSoft : HealthTheme.panelSubtle
+                            snapshot.isAllDone ? AppTheme.accentSoft :
+                            snapshot.doneCount > 0 ? AppTheme.goldSoft : AppTheme.panelSubtle
                         )
                         .clipShape(Capsule())
                 }
@@ -928,22 +928,22 @@ struct HabitHistorySheet: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(item.text)
                                     .font(.system(size: 14.5, weight: item.done ? .medium : .regular))
-                                    .foregroundColor(item.done ? HealthTheme.ink : HealthTheme.ink2)
+                                    .foregroundColor(item.done ? AppTheme.ink : AppTheme.ink2)
 
                                 if let badge = store.habitFrequencyBadge(for: item) {
                                     Text(badge)
                                         .font(.system(size: 11))
-                                        .foregroundColor(HealthTheme.ink3)
+                                        .foregroundColor(AppTheme.ink3)
                                 }
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
 
                             Text(item.done ? "已完成" : "未完成")
                                 .font(.system(size: 11, weight: .semibold))
-                                .foregroundColor(item.done ? HealthTheme.olive : HealthTheme.ink3)
+                                .foregroundColor(item.done ? AppTheme.olive : AppTheme.ink3)
                                 .padding(.horizontal, 7.5)
                                 .padding(.vertical, 3)
-                                .background(item.done ? HealthTheme.accentSoft : HealthTheme.panelSubtle)
+                                .background(item.done ? AppTheme.accentSoft : AppTheme.panelSubtle)
                                 .clipShape(Capsule())
                         }
                         .padding(.vertical, 4)
@@ -957,22 +957,22 @@ struct HabitHistorySheet: View {
                 if !snapshot.isRecorded {
                     Text("当天未打开 App，以上按习惯规则推算，轻点任意一项即可补签。")
                         .font(.system(size: 11.5))
-                        .foregroundColor(HealthTheme.ink3)
+                        .foregroundColor(AppTheme.ink3)
                         .padding(.top, 2)
                 }
             } else {
                 HStack(spacing: 8) {
                     Image(systemName: "calendar.badge.minus")
                         .font(.system(size: 15))
-                        .foregroundColor(HealthTheme.ink3)
+                        .foregroundColor(AppTheme.ink3)
                     Text(snapshot.isRecorded ? "这一天的例行事项已全部跳过或移除" : "这一天没有到期的例行习惯")
                         .font(.system(size: 13.5))
-                        .foregroundColor(HealthTheme.ink3)
+                        .foregroundColor(AppTheme.ink3)
                 }
                 .padding(.vertical, 8)
             }
         }
-        .healthCard(padding: 15)
+        .appCard(padding: 15)
     }
 
     // MARK: - Week / Recent 7-Day Daily Breakdown Card
@@ -994,11 +994,11 @@ struct HabitHistorySheet: View {
             HStack {
                 Text(title)
                     .font(.system(size: 14.5, weight: .semibold))
-                    .foregroundColor(HealthTheme.ink)
+                    .foregroundColor(AppTheme.ink)
                 Spacer()
                 Text("点任意一天查看或补签")
                     .font(.system(size: 11.5))
-                    .foregroundColor(HealthTheme.ink3)
+                    .foregroundColor(AppTheme.ink3)
             }
 
             VStack(spacing: 6) {
@@ -1016,15 +1016,15 @@ struct HabitHistorySheet: View {
                             HStack(spacing: 6) {
                                 Text(PlannerCalendar.shortDayLabel(forDayKey: dayKey))
                                     .font(.system(size: 13, weight: isSelected ? .bold : .semibold))
-                                    .foregroundColor(isSelected ? HealthTheme.accent : HealthTheme.ink)
+                                    .foregroundColor(isSelected ? AppTheme.accent : AppTheme.ink)
 
                                 if let relTag {
                                     Text(relTag)
                                         .font(.system(size: 10, weight: .semibold))
-                                        .foregroundColor(HealthTheme.accent)
+                                        .foregroundColor(AppTheme.accent)
                                         .padding(.horizontal, 6)
                                         .padding(.vertical, 1.5)
-                                        .background(HealthTheme.accentSoft)
+                                        .background(AppTheme.accentSoft)
                                         .clipShape(Capsule())
                                 }
 
@@ -1034,13 +1034,13 @@ struct HabitHistorySheet: View {
                                     Text("\(snap.doneCount)/\(snap.totalCount)")
                                         .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
                                         .foregroundColor(
-                                            snap.isAllDone ? HealthTheme.olive :
-                                            snap.doneCount > 0 ? HealthTheme.gold : HealthTheme.ink3
+                                            snap.isAllDone ? AppTheme.olive :
+                                            snap.doneCount > 0 ? AppTheme.gold : AppTheme.ink3
                                         )
                                 } else {
                                     Text("无例行")
                                         .font(.system(size: 11))
-                                        .foregroundColor(HealthTheme.ink3)
+                                        .foregroundColor(AppTheme.ink3)
                                 }
                             }
 
@@ -1048,18 +1048,18 @@ struct HabitHistorySheet: View {
                                 let summary = snap.items.map { ($0.done ? "✓ " : "○ ") + $0.text }.joined(separator: "   ")
                                 Text(summary)
                                     .font(.system(size: 12))
-                                    .foregroundColor(HealthTheme.ink2)
+                                    .foregroundColor(AppTheme.ink2)
                                     .lineLimit(2)
                                     .multilineTextAlignment(.leading)
                             }
                         }
                         .padding(.horizontal, 11)
                         .padding(.vertical, 9)
-                        .background(isSelected ? HealthTheme.accent.opacity(0.06) : HealthTheme.panelSubtle)
+                        .background(isSelected ? AppTheme.accent.opacity(0.06) : AppTheme.panelSubtle)
                         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                         .overlay(
                             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .stroke(isSelected ? HealthTheme.accent.opacity(0.4) : Color.clear, lineWidth: 1)
+                                .stroke(isSelected ? AppTheme.accent.opacity(0.4) : Color.clear, lineWidth: 1)
                         )
                         .contentShape(Rectangle())
                     }
@@ -1067,7 +1067,7 @@ struct HabitHistorySheet: View {
                 }
             }
         }
-        .healthCard(padding: 15)
+        .appCard(padding: 15)
     }
 
     private func shiftWeek(by dayOffset: Int) {

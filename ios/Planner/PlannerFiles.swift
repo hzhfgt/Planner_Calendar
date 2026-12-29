@@ -49,30 +49,4 @@ actor PlannerFiles {
             NSLog("Planner widget sync failed: %@", error.localizedDescription)
         }
     }
-
-    func readBackup(_ url: URL) throws -> String {
-        // The document picker supplies a local copy. Bound the read before decoding it.
-        let file = try FileHandle(forReadingFrom: url)
-        defer { try? file.close() }
-        let limit = 10 * 1024 * 1024
-        guard try file.seekToEnd() <= UInt64(limit) else { throw CocoaError(.fileReadTooLarge) }
-        try file.seek(toOffset: 0)
-        let data = try file.read(upToCount: limit + 1) ?? Data()
-        guard data.count <= limit, let json = String(data: data, encoding: .utf8) else {
-            throw CocoaError(.fileReadInapplicableStringEncoding)
-        }
-        return json
-    }
-
-    func makeExport(_ json: String) throws -> URL {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        let date = DateFormatter()
-        date.locale = Locale(identifier: "en_US_POSIX")
-        date.dateFormat = "yyyy-MM-dd"
-        let url = folder.appendingPathComponent("planner-\(date.string(from: Date())).json")
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        do { try Data(json.utf8).write(to: url, options: .atomic) }
-        catch { try? FileManager.default.removeItem(at: folder); throw error }
-        return url
-    }
 }

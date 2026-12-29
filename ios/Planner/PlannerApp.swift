@@ -22,8 +22,8 @@ struct PlannerApp: App {
 
         let appearance = UITabBarAppearance()
         appearance.configureWithOpaqueBackground()
-        appearance.backgroundColor = UIColor(red: 246 / 255, green: 246 / 255, blue: 244 / 255, alpha: 0.96)
-        appearance.shadowColor = UIColor(red: 20 / 255, green: 24 / 255, blue: 22 / 255, alpha: 0.09)
+        appearance.backgroundColor = UIColor(AppTheme.bg.opacity(0.96))
+        appearance.shadowColor = UIColor(AppTheme.line)
         UITabBar.appearance().standardAppearance = appearance
         UITabBar.appearance().scrollEdgeAppearance = appearance
     }
@@ -43,7 +43,7 @@ struct PlannerApp: App {
                     }
                     .tag(AppTab.health)
             }
-            .tint(HealthTheme.accent)
+            .tint(AppTheme.accent)
             .preferredColorScheme(.light)
             // Refresh even when Health is not mounted. Transient interruptions
             // (for example a permission prompt) are not a new app session.

@@ -7,39 +7,37 @@ struct TodayPlannerView: View {
     @State private var showFocus = false
     @State private var goal: PlannerData.TaskItem?
     @State private var todo: PlannerData.TaskItem?
-    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .title) private var focusSize: CGFloat = 26
 
     var body: some View {
         let week = store.currentWeekInfo
         let goals = store.currentWeekGoals
         let habits = store.todayHabits
+        let todos = store.recentTodos
         let progress = PlannerCalendar.elapsedProgress(start: week.monday,
             end: PlannerCalendar.addDays(7, to: week.monday), now: store.now)
         List {
             focus.plannerRow(inset: 0)
-            VStack(alignment: .leading, spacing: 9) {
-                let layout = typeSize >= .xxLarge ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
-                layout {
-                    heading("本周目标", items: goals) { open(.week(nil)) }
-                    if typeSize < .xxLarge { Spacer(minLength: 2) }
-                    elapsed(progress.percent)
-                }
-                TimeSegments(fraction: progress.fraction)
+            heading("本周目标", detail: goals.completionLabel, elapsed: ElapsedTime(time: progress)) {
+                open(.week(nil))
             }
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.top, 5).padding(.bottom, 5).plannerRow()
+            .padding(.top, 6).plannerRow()
             if goals.isEmpty {
                 empty("制定本周目标") { open(.week(nil)) }
             }
             WeekGoalRows(store: store, key: week.key, showsCheckbox: false) { goal = $0 }
-            section("今日例行", items: habits) { open(.habits) }
+            section("今日例行", detail: habits.completionLabel) { open(.habits) }
             if habits.isEmpty {
                 empty("管理例行") { open(.habits) }
             } else {
-                TodayHabitGrid(store: store).plannerRow(inset: 15)
+                TodayHabitGrid(store: store).plannerRow(inset: PlannerTaskRow.inset)
             }
-            section("近期待办") { open(.todos(.recent)) }
-            TodoRows(store: store, list: .recent, items: store.recentTodos) { todo = $0 }
+            section("近期待办", detail: todos.isEmpty ? nil : String(todos.count)) { open(.todos(.recent)) }
+            if todos.isEmpty {
+                Text("暂无近期待办").font(.subheadline).foregroundStyle(AppTheme.ink2)
+                    .frame(minHeight: 44).padding(.leading, 32).plannerRow()
+            }
+            TodoRows(store: store, list: .recent, items: todos) { todo = $0 }
         }
         .plannerList()
         .safeAreaInset(edge: .bottom, spacing: 0) { TodoCapture(store: store) }
@@ -53,80 +51,126 @@ struct TodayPlannerView: View {
     private var focus: some View {
         let todayFocus = store.todayMIT.trimmingCharacters(in: .whitespacesAndNewlines)
         let date = Text(PlannerCalendar.headerDateLabel(for: store.now))
-            .font(.subheadline).foregroundStyle(HealthTheme.ink2)
+            .font(.footnote.weight(.medium)).foregroundStyle(AppTheme.ink2)
+        let label = HStack(spacing: 6) {
+            Image(systemName: "sun.max.fill").foregroundStyle(AppTheme.amber).accessibilityHidden(true)
+            Text("今日焦点").font(.subheadline.weight(.semibold))
+        }
         return VStack(spacing: 0) {
             HStack(spacing: 6) {
-                Image(systemName: "sun.max.fill").foregroundStyle(HealthTheme.gold)
-                Text("今日焦点").font(.headline)
-                Spacer()
-                if !typeSize.isAccessibilitySize { date }
+                ViewThatFits(in: .horizontal) {
+                    HStack {
+                        label.fixedSize()
+                        Spacer()
+                        date.fixedSize()
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        label
+                        date
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
                 Button(action: more) {
                     Image(systemName: "ellipsis").font(.headline)
                         .frame(width: 44, height: 44).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("更多")
+                .padding(.trailing, -10)
             }
-            .foregroundStyle(HealthTheme.accent)
-            if typeSize.isAccessibilitySize { date.frame(maxWidth: .infinity, alignment: .leading) }
+            .foregroundStyle(AppTheme.accent)
             Button { showFocus = true } label: {
                 Group {
                     if todayFocus.isEmpty {
                         HStack(spacing: 8) {
-                            Image(systemName: "pencil").accessibilityHidden(true)
-                            Text("轻点设定今日焦点")
+                            Image(systemName: "pencil.line").font(.body).accessibilityHidden(true)
+                            Text("今天最想做成什么？")
                         }
-                        .font(.title3.weight(.semibold)).foregroundStyle(HealthTheme.accent)
+                        .font(.title3.weight(.medium)).foregroundStyle(AppTheme.accent)
                     } else {
-                        Text(todayFocus).font(.title.bold()).foregroundStyle(HealthTheme.ink)
+                        Text(todayFocus)
+                            .font(.system(size: focusSize, weight: .semibold))
+                            .foregroundStyle(AppTheme.forest)
                             .lineSpacing(4)
                     }
                 }
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.vertical, 12)
-                .frame(maxWidth: .infinity, minHeight: 88, alignment: .center)
+                .frame(maxWidth: .infinity, minHeight: 58)
+                .padding(.bottom, 22)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("todayFocus")
+            .accessibilityHint("编辑今日焦点")
         }
-        .padding(.horizontal, 20).padding(.top, 6).padding(.bottom, 16)
-        .background(Color(red: 0.929, green: 0.961, blue: 0.937))
+        .padding(.horizontal, AppTheme.inset).padding(.top, 3)
+        .background(alignment: .bottom) { FocusBackdrop() }
     }
 
-    private func heading(_ title: String, items: [PlannerData.TaskItem]?, fullWidth: Bool = false, action: @escaping () -> Void) -> some View {
+    private func heading(_ title: String, detail: String?, elapsed: ElapsedTime? = nil,
+                         action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 9) {
-                Text(title).font(.headline)
-                Image(systemName: "chevron.right").font(.caption2)
-                if let items {
-                    Text("\(items.filter(\.done).count)/\(items.count)")
-                        .font(.caption).monospacedDigit().foregroundStyle(HealthTheme.ink2)
-                }
+                PlanHeading(title: title, detail: detail, elapsed: elapsed)
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.medium)).foregroundStyle(AppTheme.ink3)
+                    .accessibilityHidden(true)
             }
             .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: fullWidth ? .infinity : nil, minHeight: 44, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             .contentShape(Rectangle())
-        }.buttonStyle(.plain).accessibilityIdentifier(title)
-    }
-
-    private func elapsed(_ percent: Int) -> some View {
-        Text("本周时间已过 \(percent)%").font(.caption.weight(.medium))
-            .foregroundStyle(HealthTheme.gold)
-    }
-
-    private func section(_ title: String, items: [PlannerData.TaskItem]? = nil, action: @escaping () -> Void) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Divider()
-            heading(title, items: items, fullWidth: true, action: action)
         }
-        .padding(.top, 6).plannerRow()
+        .buttonStyle(.plain).accessibilityIdentifier(title)
+    }
+
+    private func section(_ title: String, detail: String?, action: @escaping () -> Void) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            SectionRule()
+            heading(title, detail: detail, action: action)
+        }
+        .padding(.top, 8).plannerRow()
     }
 
     private func empty(_ title: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) { Label(title, systemImage: "plus").font(.subheadline).frame(minHeight: 40) }
-            .buttonStyle(.plain).foregroundStyle(HealthTheme.accent).plannerRow()
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Image(systemName: "plus").frame(width: 24)
+                Text(title)
+            }
+            .font(.subheadline).frame(minHeight: 44)
+        }
+        .buttonStyle(.plain).foregroundStyle(AppTheme.accent).plannerRow()
+    }
+}
+
+private struct FocusBackdrop: View {
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        if reduceTransparency {
+            SectionRule().padding(.horizontal, AppTheme.inset)
+        } else {
+            // Anchor the ridgeline below the title, even for a multiline focus.
+            GeometryReader { bounds in
+                Image("GoalBackdrop").resizable().scaledToFill()
+                    .frame(width: bounds.size.width, height: bounds.size.height)
+                    .offset(y: -14)
+            }
+            .frame(maxHeight: 170)
+            .clipped()
+            .mask(LinearGradient(stops: [
+                .init(color: .clear, location: 0),
+                .init(color: .white.opacity(0.24), location: 0.38),
+                .init(color: .white.opacity(0.33), location: 0.64),
+                .init(color: .white.opacity(0.55), location: 0.82),
+                .init(color: .clear, location: 1)
+            ], startPoint: .top, endPoint: .bottom))
+            .opacity(contrast == .increased ? 0.35 : 1)
+            .accessibilityHidden(true)
+        }
     }
 }
 
@@ -139,30 +183,56 @@ private struct TodoCapture: View {
     @State private var text = ""
     @FocusState private var focused: Bool
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
-        VStack(spacing: 0) {
-            Divider()
+        let layout = typeSize >= .xxLarge
+            ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 0))
+            : AnyLayout(HStackLayout(spacing: 8))
+        layout {
             HStack(spacing: 8) {
-                Image(systemName: "plus").foregroundStyle(HealthTheme.accent)
-                TextField(fixedList.map { "添加\($0.rawValue)待办" } ?? "记一件事…", text: $text)
+                Image(systemName: "plus").font(.body.weight(.medium)).foregroundStyle(AppTheme.accent)
+                    .accessibilityHidden(true)
+                let placeholder = fixedList.map { "添加\($0.rawValue)待办" } ?? "记一件事…"
+                TextField(placeholder, text: $text, prompt: Text(placeholder).foregroundColor(AppTheme.ink2))
+                    .font(.callout)
                     .focused($focused).submitLabel(.done).onSubmit(submit)
                     .accessibilityIdentifier("todoInput")
+                    .frame(minHeight: 44)
+            }
+            HStack(spacing: 0) {
                 if fixedList == nil {
-                    Picker("清单", selection: $selection) {
-                        ForEach(TodoList.allCases) { list in Text(list.rawValue).tag(list) }
+                    ForEach(TodoList.allCases) { list in
+                        let selected = selection == list
+                        Button { selection = list } label: {
+                            Text(list.rawValue)
+                                .font(.footnote.weight(selected ? .semibold : .regular))
+                                .foregroundStyle(selected ? AppTheme.accent : AppTheme.ink2)
+                                .padding(.horizontal, 8)
+                                .frame(minWidth: 49, minHeight: 30)
+                                .background(selected ? AppTheme.accent.opacity(0.11) : .clear, in: Capsule())
+                                .frame(minHeight: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(selected ? .isSelected : [])
                     }
-                    .pickerStyle(.segmented).frame(width: 102)
                 }
                 if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    Button(action: submit) { Image(systemName: "arrow.up.circle.fill").font(.title2) }
-                        .accessibilityLabel("添加待办")
+                    Button(action: submit) {
+                        Image(systemName: "arrow.up.circle.fill").font(.title2)
+                            .frame(width: 44, height: 44).contentShape(Rectangle())
+                    }
+                    .accessibilityLabel("添加待办")
                 }
             }
-            .padding(.horizontal, 12).frame(minHeight: 48)
-            .background(HealthTheme.accent.opacity(0.055), in: RoundedRectangle(cornerRadius: 8))
-            .padding(.horizontal, 16).padding(.vertical, 8)
+            .fixedSize(horizontal: true, vertical: false)
         }
-        .background(.white)
+        .padding(.leading, 14).padding(.trailing, 7).frame(minHeight: 48)
+        .background(AppTheme.accent.opacity(0.045), in: RoundedRectangle(cornerRadius: 8))
+        .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(AppTheme.line, lineWidth: 0.7) }
+        .padding(.horizontal, 16).padding(.vertical, 8)
+        .background(AppTheme.panel)
     }
 
     private func submit() {
@@ -185,7 +255,7 @@ private struct TodoRows: View {
             PlannerTaskRow(item: task,
                            muted: (task.fadesAt?.timeIntervalSince(store.now) ?? .infinity) <= 48 * 3600,
                            check: { store.completeTodo(id: task.id) }, edit: { edit(task) })
-                .plannerRow(inset: 15)
+                .plannerRow(inset: PlannerTaskRow.inset)
         }
         .onMove { store.reorderTodos(list, visible: items, from: $0, to: $1) }
     }
@@ -233,8 +303,8 @@ struct PlannerSearch: View {
                     .buttonStyle(.plain).accessibilityLabel("清除")
             }
         }
-        .foregroundStyle(HealthTheme.ink2)
-        .padding(10).background(HealthTheme.panelSubtle, in: RoundedRectangle(cornerRadius: 8))
+        .foregroundStyle(AppTheme.ink2)
+        .padding(10).background(AppTheme.panelSubtle, in: RoundedRectangle(cornerRadius: 8))
         .padding(.vertical, 12)
     }
 }
@@ -385,7 +455,7 @@ struct TodoHistoryView: View {
                             Text(detail(entry)).font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer()
-                        Image(systemName: "arrow.uturn.backward").foregroundStyle(HealthTheme.accent)
+                        Image(systemName: "arrow.uturn.backward").foregroundStyle(AppTheme.accent)
                     }
                     .padding(.vertical, 6).contentShape(Rectangle())
                 }.buttonStyle(.plain)

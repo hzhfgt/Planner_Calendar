@@ -1,6 +1,6 @@
 # 把「拾光计划」装到自己的 iPhone
 
-这是独立安装的 iOS App，支持 iOS 16 及以上。界面和计划逻辑随 App 一起安装，第一次打开即可离线使用，不需要启动电脑或服务器。
+这是原生 SwiftUI 应用，支持 iOS 16 及以上的 iPhone。规划、健康记录、备份和小组件均可在本地使用。AI 餐食识别需要单独配置并联网。
 
 ## 第一次安装
 
@@ -23,7 +23,7 @@
   - 健康数据按日期（取较新 `updatedAt`）合并体重、按 ID 补充饮食记录、按每日较大值合并步数缓存，并自动恢复本地缺失的餐食照片。
   - 向下兼容旧版电脑/手机导出的单文件 `planner-*.json` 和 `health-*.json`，均按合并模式导入。
 
-手机数据保存在 App 自己的文件夹中，与 Safari 和电脑版分开，不会自动同步。删除 App 前请先使用 **全量备份导出** 把 `.zip` 存到“文件”或电脑等 App 以外的位置。
+手机数据保存在 App 自己的文件夹中，不会自动同步到其他设备。删除 App 前请先使用 **全量备份导出** 把 `.zip` 存到“文件”或电脑等 App 以外的位置。
 
 ## 健康管理模块
 
@@ -68,56 +68,48 @@
 
 半年计划已改为完成清单，不再显示每项的百分比或滑杆。在 App 中点目标前的勾选框完成或取消，点名称仍可编辑名称、备注和完成状态，小组件同步显示勾选及划线。兼容旧备份：原来的 100% 视为已完成，其余视为未完成；没有主动切换完成状态时保留原始数值，主动勾选或取消后保存为 100 或 0，不删除原计划。
 
-三张卡片统一使用本地山湖背景图片，叠加半透明浅色或深色遮罩，文字保持独立清晰，不需要联网加载图片。系统开启“降低透明度”时使用纯色背景；“增强对比度”会进一步弱化背景。背景素材在 `PlannerWidget/Assets.xcassets/GoalBackdrop.imageset/GoalBackdrop.png`，使用内置图片生成工具生成，完整提示词记录在 [WidgetBackground.json](Artwork/WidgetBackground.json)。图片必须编译进小组件的 Asset Catalog，不能只复制一个同名 PNG 到安装包。
+规划首页与小组件共用 [GoalBackdrop 图片集](Shared/Assets.xcassets/GoalBackdrop.imageset)，由两个 target 分别编译到本地资源中，生成提示词记录在 [WidgetBackground.json](Artwork/WidgetBackground.json)。开启“降低透明度”时使用纯色背景；“增强对比度”会进一步弱化背景。
 
 小组件使用当前日期，而不是 App 中正在浏览的历史周或半年。App 保存、勾选、删除目标或确认导入后会写入共享快照并请求刷新；时间线预先安排未来 24 小时的整点内容，并保留未来七天的午夜内容作为兜底，每天请求补充时间线。时间进度按小时更新，跨日、跨周和跨半年不需要先打开 App。实际刷新时间由 iOS 调度，可能略有延迟，详见 [Apple WidgetKit 刷新说明](https://developer.apple.com/documentation/widgetkit/keeping-a-widget-up-to-date)。
 
-周目标、半年目标、待办及「最重要的事」在输入停顿后自动保存。半年目标需有名称，点「取消」会撤销本次弹窗内的修改。进入后台时，App 会先等待输入保存及共享快照写入，再请求更新小组件。中文输入法未确认的候选字不会提前保存。
+编辑焦点、目标或待办后点“保存”，新建待办通过回车或提交按钮添加。保存后更新共享快照，进入后台时 App 会等待当前写入完成并请求刷新小组件。
 
 主数据仍保存在原来的 App 文件中，小组件只读共享副本，不会修改计划。重启手机后需要先解锁一次才能读取受保护的共享文件。如果一直显示“共享数据不可用”，检查两个 target 是否使用相同的 Team 和 App Group，重新安装更新后打开 App 一次。
 
 ## 本地验证
 
-在 Xcode 顶部选 **Planner** 和专用测试模拟器，按 **⌘R** 打开 App。新版原生界面测试请在 Test Navigator 中单独运行名称以 `testNative` 开头的用例；测试会创建及清理临时待办和目标，不要在有个人数据的设备上运行。旧 Web 界面的测试不适用于新版导航。
-
-在项目根目录运行 `npm test` 验证共享逻辑。没有连接手机或设置签名时也可以验证真机目标的编译：
+以下命令从仓库根目录运行，使用安装了 iOS SDK 的 Xcode。无需第三方包管理器。
 
 ```sh
-xcodebuild -project ios/Planner.xcodeproj -target Planner -configuration Debug -sdk iphoneos CODE_SIGNING_ALLOWED=NO SYMROOT=/tmp/PlannerBuild/Products OBJROOT=/tmp/PlannerBuild/Intermediates build
+./tests/run.sh
 ```
 
-在 Mac 上可以用系统 WebKit 加载这个构建产物，并用临时目录测试手机宽度布局、添加待办、文件保存、备份读写及重新打开。这不替代真机上的签名、软键盘和系统文件选择器测试。
+这会运行规划、健康、备份和小组件数据测试，检查两个 target 的山景资源，离屏验证 32 种小组件布局。默认使用临时目录；设置 `PLANNER_PREVIEWS=/tmp/planner-previews` 可保留截图。
+
+无需真机签名即可构建 iPhone 目标，并检查 App 和小组件各自编译后的 `Assets.car`：
 
 ```sh
-swiftc ios/Shared/PlannerWidgetData.swift ios/Planner/PlannerFiles.swift tests/phone-webkit.swift -o /tmp/planner-webkit-test
-/tmp/planner-webkit-test /tmp/PlannerBuild/Products/Debug-iphoneos/Planner.app/app/index.html
+xcodebuild -project ios/Planner.xcodeproj -scheme Planner -configuration Debug \
+  -destination 'generic/platform=iOS' -derivedDataPath /tmp/PlannerBuild \
+  CODE_SIGNING_ALLOWED=NO build
+./tests/run.sh /tmp/PlannerBuild/Build/Products/Debug-iphoneos/Planner.app
 ```
 
-小组件的数据测试覆盖旧数据首次同步、写入和导入、删除清空、共享写入失败重试、时区、夏令时、ISO 跨年周和半年边界；所有写入均在临时目录中：
+在 Xcode 里选择 **Planner** 和专用测试模拟器，按 **⌘U** 运行原生界面测试。也可通过命令行指定模拟器。测试会新增、移动和删除数据，不要在有个人数据的模拟器上运行。
 
 ```sh
-swiftc ios/Shared/PlannerWidgetData.swift ios/Planner/PlannerFiles.swift tests/widget-data.swift -o /tmp/planner-widget-data-tests
-/tmp/planner-widget-data-tests
+xcodebuild -project ios/Planner.xcodeproj -scheme Planner \
+  -destination 'platform=iOS Simulator,id=你的模拟器UUID' \
+  -parallel-testing-enabled NO test
 ```
-
-在 Mac 上生成四类卡片在中号、大号、长文字、空状态、错误状态和深色外观下的 32 张 SwiftUI 离屏截图，同时检查图片加载及文字非空：
-
-```sh
-swiftc ios/Shared/PlannerWidgetData.swift ios/PlannerWidget/PlannerWidgetView.swift tests/widget-render.swift -o /tmp/planner-widget-render
-/tmp/planner-widget-render /tmp/planner-widget-previews
-```
-
-离屏渲染检查源图片和布局；`tests/widget-assets.test.cjs` 检查图片集及 Xcode 资源归属。设置 `PLANNER_WIDGET_BUNDLE` 为构建产物中的 `Planner.app/PlugIns/PlannerWidget.appex` 后运行该测试，还会检查实际编译的 `Assets.car`，避免“离屏有图、桌面无图”的问题。
 
 离屏截图不替代 iPhone 主屏幕测试。真机验收：将三个同尺寸目标小组件叠放并关闭智能轮换及建议，确认向上滑动按今日、本周、半年切换；修改三类目标并返回桌面，核对内容和进度；退出 App 后再次查看；再用导入或删除验证旧内容已清除。另添加近期待办卡片，在 App 内新增和拖动待办后回到桌面检查顺序。更新后一次保存会请求刷新所有卡片，而不只刷新当前显示的那张。
 
-原生界面回归：`testNativePlannerRoutes` 验证周规划、周全景、半年目标、待办历史和健康趋势的进入与返回。`testNativeCaptureAndPromote` 覆盖长期待办、周目标、近期待办之间的转换和重启后的保留。`testNativeMoveTodosToFocus` 在今日焦点为空时验证两类待办移入、取消替换和重启后的保留。`testNativeDragAndRestore` 验证直接拖动、完成和取回。`tests/planner-native-data.swift` 验证原始文件留存、旧记录迁移、跨周和夏令时的时效、历史取回、长短期转换、批量移入周目标以及小组件排序。`tests/backup-archive.swift` 验证新旧格式导入合并与幂等性。
+界面测试覆盖首页整行点击、焦点移入与替换、待办新增及排序、目标持久化、健康日期切换、趋势页、周规划返回手势和小组件深链。自动测试不能代替真机上的 HealthKit 授权、相机和文件选择器验证。
 
 ### 模拟器堆叠回归
 
-`testInstalledGoalWidgetStack` 已在 iPhone 17 Pro / iOS 26.1 模拟器通过原生手势测试。它实际向上切换 **今日 → 本周 → 半年**，再向下返回；使用 Vision 识别小组件截图中的标题，而不是只检查手势调用成功。还会终止 App 后查看卡片、新增一个临时周目标验证同步、删除这个目标并确认桌面不再显示，保存截图到测试结果。
-
-该测试还会修改临时周目标和当天目标，不按回车直接回桌面，核对小组件是否显示新内容；保存半年目标后立即返回桌面并终止 App，核对内容仍然正确。测试结束恢复原今日目标并删除临时周、半年目标，保留十张截图。
+`testInstalledGoalWidgetStack` 向上切换 **今日 → 本周 → 半年** 再向下返回，使用 Vision 识别标题。测试还会在终止 App 后查看卡片，通过原生周规划新增并删除一个临时周目标，核对桌面显示，保留截图。
 
 该测试默认跳过，避免普通界面测试依赖桌面布局。运行前在测试模拟器准备一个三卡堆叠，按上述顺序排列并关闭智能轮换及建议；当前周和半年已有目标均不超过两项，保证新增测试目标不会被中号卡片截断。模拟器需使用英文系统界面，测试不会替换原有计划。指定模拟器 UUID 并显式启用：
 

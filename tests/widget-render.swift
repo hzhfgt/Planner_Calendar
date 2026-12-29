@@ -9,7 +9,7 @@ private enum WidgetRenderTests {
         _ = NSApplication.shared
         let output = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
-        let assetPath = CommandLine.arguments.count > 2 ? CommandLine.arguments[2] : "ios/PlannerWidget/Assets.xcassets/GoalBackdrop.imageset/GoalBackdrop.png"
+        let assetPath = CommandLine.arguments.count > 2 ? CommandLine.arguments[2] : "ios/Shared/Assets.xcassets/GoalBackdrop.imageset/GoalBackdrop.png"
         guard let photo = NSImage(contentsOfFile: assetPath) else { throw CocoaError(.fileReadNoSuchFile) }
         let backgroundImage = Image(nsImage: photo)
         let now = ISO8601DateFormatter().date(from: "2026-11-07T12:00:00Z")!

@@ -25,15 +25,15 @@ struct WeightEntrySheet: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("记录体重")
                         .font(.system(size: 17, weight: .semibold))
-                        .foregroundColor(HealthTheme.ink)
+                        .foregroundColor(AppTheme.ink)
                     Text(HealthDate.shortLabel(forDayKey: dayKey, todayKey: store.todayKey) + " · " + dayKey)
                         .font(.system(size: 12))
-                        .foregroundColor(HealthTheme.ink3)
+                        .foregroundColor(AppTheme.ink3)
                 }
                 Spacer()
                 Button("取消") { dismiss() }
                     .font(.system(size: 14))
-                    .foregroundColor(HealthTheme.ink2)
+                    .foregroundColor(AppTheme.ink2)
             }
 
             HStack(spacing: 14) {
@@ -48,17 +48,17 @@ struct WeightEntrySheet: View {
                     .multilineTextAlignment(.center)
                     .font(.system(size: 38, weight: .bold, design: .rounded))
                     .monospacedDigit()
-                    .foregroundColor(HealthTheme.ink)
+                    .foregroundColor(AppTheme.ink)
                     .focused($isFocused)
                     .frame(minWidth: 110)
 
                     Text("kg")
                         .font(.system(size: 17, weight: .medium))
-                        .foregroundColor(HealthTheme.ink3)
+                        .foregroundColor(AppTheme.ink3)
                 }
                 .padding(.vertical, 10)
                 .padding(.horizontal, 14)
-                .background(HealthTheme.panelSubtle)
+                .background(AppTheme.panelSubtle)
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
 
                 stepButton(delta: 0.1, label: "+0.1")
@@ -76,13 +76,13 @@ struct WeightEntrySheet: View {
                     .foregroundColor(.white)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 13)
-                    .background(parsedWeight != nil ? HealthTheme.accent : HealthTheme.ink3.opacity(0.35))
+                    .background(parsedWeight != nil ? AppTheme.accent : AppTheme.ink3.opacity(0.35))
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
             .disabled(parsedWeight == nil)
         }
         .padding(20)
-        .background(HealthTheme.panel)
+        .background(AppTheme.panel)
         .onAppear {
             if let existing = store.weightEntry(forDayKey: dayKey) {
                 weightText = String(format: "%.1f", existing.weightKg)
@@ -103,13 +103,13 @@ struct WeightEntrySheet: View {
         } label: {
             Text(label)
                 .font(.system(size: 13, weight: .semibold, design: .monospaced))
-                .foregroundColor(HealthTheme.ink2)
+                .foregroundColor(AppTheme.ink2)
                 .frame(width: 52, height: 42)
-                .background(HealthTheme.panelSubtle)
+                .background(AppTheme.panelSubtle)
                 .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: 11, style: .continuous)
-                        .stroke(HealthTheme.line, lineWidth: 1)
+                        .stroke(AppTheme.line, lineWidth: 1)
                 )
         }
         .buttonStyle(.plain)
@@ -161,7 +161,7 @@ struct MealComposerSheet: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("文字描述（可选）")
                             .font(.system(size: 12.5, weight: .semibold))
-                            .foregroundColor(HealthTheme.ink2)
+                            .foregroundColor(AppTheme.ink2)
                         TextField(
                             "例如：半碗米饭、少油清炒、外加一杯无糖美式",
                             text: $descriptionText,
@@ -170,11 +170,11 @@ struct MealComposerSheet: View {
                         .lineLimit(3...6)
                         .font(.system(size: 15))
                         .padding(12)
-                        .background(HealthTheme.panel)
+                        .background(AppTheme.panel)
                         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                         .overlay(
                             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .stroke(HealthTheme.lineStrong, lineWidth: 1)
+                                .stroke(AppTheme.lineStrong, lineWidth: 1)
                         )
                     }
 
@@ -182,10 +182,10 @@ struct MealComposerSheet: View {
                         VStack(alignment: .leading, spacing: 10) {
                             Text("尚未配置 AI 接口密钥")
                                 .font(.system(size: 13.5, weight: .semibold))
-                                .foregroundColor(HealthTheme.gold)
+                                .foregroundColor(AppTheme.gold)
                             Text("拍照自动算热量需要在设置中填写 OpenRouter API Key；你也可以先手动输入估算热量。")
                                 .font(.system(size: 12.5))
-                                .foregroundColor(HealthTheme.ink2)
+                                .foregroundColor(AppTheme.ink2)
                             HStack(spacing: 10) {
                                 Button("去配置 AI") {
                                     onOpenSettings()
@@ -194,14 +194,14 @@ struct MealComposerSheet: View {
                                 .foregroundColor(.white)
                                 .padding(.horizontal, 14)
                                 .padding(.vertical, 8)
-                                .background(HealthTheme.accent)
+                                .background(AppTheme.accent)
                                 .clipShape(Capsule())
 
                             }
                         }
                         .padding(14)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(HealthTheme.goldSoft)
+                        .background(AppTheme.goldSoft)
                         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     }
 
@@ -209,7 +209,7 @@ struct MealComposerSheet: View {
                         HStack {
                             Text("手动热量")
                                 .font(.system(size: 14, weight: .medium))
-                                .foregroundColor(HealthTheme.ink)
+                                .foregroundColor(AppTheme.ink)
                             Spacer()
                             TextField("500", text: $manualCaloriesText)
                                 .keyboardType(.numberPad)
@@ -218,12 +218,12 @@ struct MealComposerSheet: View {
                                 .frame(width: 90)
                             Text("kcal")
                                 .font(.system(size: 13))
-                                .foregroundColor(HealthTheme.ink3)
+                                .foregroundColor(AppTheme.ink3)
                         }
                         .padding(14)
-                        .background(HealthTheme.panel)
+                        .background(AppTheme.panel)
                         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(HealthTheme.line, lineWidth: 1))
+                        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(AppTheme.line, lineWidth: 1))
                     }
 
                     Button {
@@ -237,20 +237,20 @@ struct MealComposerSheet: View {
                         .foregroundColor(.white)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
-                        .background(submitEnabled ? HealthTheme.accent : HealthTheme.ink3.opacity(0.35))
+                        .background(submitEnabled ? AppTheme.accent : AppTheme.ink3.opacity(0.35))
                         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     }
                     .disabled(!submitEnabled)
                 }
                 .padding(16)
             }
-            .background(HealthTheme.bg)
+            .background(AppTheme.bg)
             .navigationTitle(dayKey == store.todayKey ? "记一餐" : "记一餐 · \(dayKey)")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("取消") { dismiss() }
-                        .foregroundColor(HealthTheme.ink2)
+                        .foregroundColor(AppTheme.ink2)
                 }
             }
         }
@@ -318,18 +318,18 @@ struct MealComposerSheet: View {
                         VStack(spacing: 8) {
                             Image(systemName: "camera")
                                 .font(.system(size: 24, weight: .medium))
-                                .foregroundColor(HealthTheme.accent)
+                                .foregroundColor(AppTheme.accent)
                             Text("拍一张照")
                                 .font(.system(size: 13.5, weight: .semibold))
-                                .foregroundColor(HealthTheme.ink)
+                                .foregroundColor(AppTheme.ink)
                         }
                         .frame(maxWidth: .infinity)
                         .frame(height: 118)
-                        .background(HealthTheme.panel)
+                        .background(AppTheme.panel)
                         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                         .overlay(
                             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                .stroke(HealthTheme.lineStrong, lineWidth: 1)
+                                .stroke(AppTheme.lineStrong, lineWidth: 1)
                         )
                     }
                     .buttonStyle(.plain)
@@ -338,18 +338,18 @@ struct MealComposerSheet: View {
                         VStack(spacing: 8) {
                             Image(systemName: "photo.on.rectangle")
                                 .font(.system(size: 24, weight: .medium))
-                                .foregroundColor(HealthTheme.ink2)
+                                .foregroundColor(AppTheme.ink2)
                             Text("从相册选")
                                 .font(.system(size: 13.5, weight: .semibold))
-                                .foregroundColor(HealthTheme.ink)
+                                .foregroundColor(AppTheme.ink)
                         }
                         .frame(maxWidth: .infinity)
                         .frame(height: 118)
-                        .background(HealthTheme.panel)
+                        .background(AppTheme.panel)
                         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                         .overlay(
                             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                .stroke(HealthTheme.lineStrong, lineWidth: 1)
+                                .stroke(AppTheme.lineStrong, lineWidth: 1)
                         )
                     }
                     .buttonStyle(.plain)
@@ -439,18 +439,18 @@ struct MealDetailSheet: View {
                                 HStack {
                                     Text("餐食名称")
                                         .font(.system(size: 13))
-                                        .foregroundColor(HealthTheme.ink2)
+                                        .foregroundColor(AppTheme.ink2)
                                     Spacer()
                                     HStack { Text("餐次"); Spacer(); MealSlotPicker(slot: $slot).labelsHidden() }
                                     TextField("餐食名称", text: $titleText)
                                         .multilineTextAlignment(.trailing)
                                         .font(.system(size: 15, weight: .medium))
                                 }
-                                Divider().overlay(HealthTheme.line)
+                                Divider().overlay(AppTheme.line)
                                 HStack {
                                     Text("估算热量")
                                         .font(.system(size: 13))
-                                        .foregroundColor(HealthTheme.ink2)
+                                        .foregroundColor(AppTheme.ink2)
                                     Spacer()
                                     TextField("0", text: $caloriesText)
                                         .keyboardType(.numberPad)
@@ -459,25 +459,25 @@ struct MealDetailSheet: View {
                                         .frame(width: 90)
                                     Text("kcal")
                                         .font(.system(size: 13))
-                                        .foregroundColor(HealthTheme.ink3)
+                                        .foregroundColor(AppTheme.ink3)
                                 }
-                                Divider().overlay(HealthTheme.line)
+                                Divider().overlay(AppTheme.line)
                                 VStack(alignment: .leading, spacing: 6) {
                                     Text("文字描述")
                                         .font(.system(size: 13))
-                                        .foregroundColor(HealthTheme.ink2)
+                                        .foregroundColor(AppTheme.ink2)
                                     TextField("无补充说明", text: $descText, axis: .vertical)
                                         .font(.system(size: 14))
-                                        .foregroundColor(HealthTheme.ink)
+                                        .foregroundColor(AppTheme.ink)
                                 }
                             }
-                            .healthCard(padding: 16)
+                            .appCard(padding: 16)
 
                             if meal.proteinG != nil || meal.carbsG != nil || meal.fatG != nil || !meal.items.isEmpty {
                                 VStack(alignment: .leading, spacing: 10) {
                                     Text("AI 估算明细")
                                         .font(.system(size: 13, weight: .semibold))
-                                        .foregroundColor(HealthTheme.ink2)
+                                        .foregroundColor(AppTheme.ink2)
 
                                     if meal.proteinG != nil || meal.carbsG != nil || meal.fatG != nil {
                                         HStack(spacing: 0) {
@@ -486,7 +486,7 @@ struct MealDetailSheet: View {
                                             macroPill(label: "脂肪", grams: meal.fatG)
                                         }
                                         .padding(.vertical, 6)
-                                        .background(HealthTheme.panelSubtle)
+                                        .background(AppTheme.panelSubtle)
                                         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                                     }
 
@@ -494,22 +494,22 @@ struct MealDetailSheet: View {
                                         HStack {
                                             Text(item.name)
                                                 .font(.system(size: 13.5))
-                                                .foregroundColor(HealthTheme.ink)
+                                                .foregroundColor(AppTheme.ink)
                                             Spacer()
                                             Text("\(item.calories) kcal")
                                                 .font(.system(size: 12.5, design: .monospaced))
-                                                .foregroundColor(HealthTheme.ink2)
+                                                .foregroundColor(AppTheme.ink2)
                                         }
                                     }
 
                                     if !meal.aiNote.isEmpty {
                                         Text(meal.aiNote)
                                             .font(.system(size: 12))
-                                            .foregroundColor(HealthTheme.ink3)
+                                            .foregroundColor(AppTheme.ink3)
                                             .padding(.top, 2)
                                     }
                                 }
-                                .healthCard(padding: 16)
+                                .appCard(padding: 16)
                             }
 
                             HStack(spacing: 10) {
@@ -522,12 +522,12 @@ struct MealDetailSheet: View {
                                         Text("重新识别")
                                     }
                                     .font(.system(size: 14, weight: .medium))
-                                    .foregroundColor(HealthTheme.accent)
+                                    .foregroundColor(AppTheme.accent)
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 12)
-                                    .background(HealthTheme.panel)
+                                    .background(AppTheme.panel)
                                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(HealthTheme.lineStrong, lineWidth: 1))
+                                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(AppTheme.lineStrong, lineWidth: 1))
                                 }
 
                                 Button(role: .destructive) {
@@ -535,18 +535,18 @@ struct MealDetailSheet: View {
                                 } label: {
                                     Text("删除")
                                         .font(.system(size: 14, weight: .medium))
-                                        .foregroundColor(HealthTheme.danger)
+                                        .foregroundColor(AppTheme.danger)
                                         .frame(maxWidth: .infinity)
                                         .padding(.vertical, 12)
-                                        .background(HealthTheme.panel)
+                                        .background(AppTheme.panel)
                                         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                                        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(HealthTheme.danger.opacity(0.25), lineWidth: 1))
+                                        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(AppTheme.danger.opacity(0.25), lineWidth: 1))
                                 }
                             }
                         }
                         .padding(16)
                     }
-                    .background(HealthTheme.bg)
+                    .background(AppTheme.bg)
                     .task(id: meal.photoFilename) {
                         if !initialized {
                             slot = meal.slot
@@ -564,7 +564,7 @@ struct MealDetailSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("关闭") { dismiss() }
-                        .foregroundColor(HealthTheme.ink2)
+                        .foregroundColor(AppTheme.ink2)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("保存") {
@@ -575,7 +575,7 @@ struct MealDetailSheet: View {
                         }
                     }
                     .fontWeight(.semibold)
-                    .foregroundColor(HealthTheme.accent)
+                    .foregroundColor(AppTheme.accent)
                 }
             }
             .confirmationDialog("确定删除这条饮食记录？", isPresented: $confirmDelete, titleVisibility: .visible) {
@@ -594,10 +594,10 @@ struct MealDetailSheet: View {
         VStack(spacing: 2) {
             Text(grams.map { "\($0)g" } ?? "—")
                 .font(.system(size: 14, weight: .semibold, design: .monospaced))
-                .foregroundColor(HealthTheme.ink)
+                .foregroundColor(AppTheme.ink)
             Text(label)
                 .font(.system(size: 11))
-                .foregroundColor(HealthTheme.ink3)
+                .foregroundColor(AppTheme.ink3)
         }
         .frame(maxWidth: .infinity)
     }
@@ -645,7 +645,7 @@ struct WeightHistorySheet: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("完成") { dismiss() }
-                        .foregroundColor(HealthTheme.accent)
+                        .foregroundColor(AppTheme.accent)
                 }
             }
         }
@@ -687,7 +687,7 @@ struct HealthSettingsSheet: View {
                             .font(.system(size: 16, weight: .semibold, design: .monospaced))
                             .frame(width: 90)
                         Text("kcal")
-                            .foregroundColor(HealthTheme.ink3)
+                            .foregroundColor(AppTheme.ink3)
                     }
                     HStack(spacing: 8) {
                         ForEach(limitPresets, id: \.self) { preset in
@@ -695,10 +695,10 @@ struct HealthSettingsSheet: View {
                                 limitText = "\(preset)"
                             }
                             .font(.system(size: 12, weight: .medium, design: .monospaced))
-                            .foregroundColor(Int(limitText) == preset ? .white : HealthTheme.ink2)
+                            .foregroundColor(Int(limitText) == preset ? .white : AppTheme.ink2)
                             .padding(.horizontal, 10)
                             .padding(.vertical, 5)
-                            .background(Int(limitText) == preset ? HealthTheme.accent : HealthTheme.panelSubtle)
+                            .background(Int(limitText) == preset ? AppTheme.accent : AppTheme.panelSubtle)
                             .clipShape(Capsule())
                             .buttonStyle(.plain)
                         }
@@ -715,12 +715,12 @@ struct HealthSettingsSheet: View {
                         Spacer()
                         Text("\(store.selectedDaySteps) 步")
                             .font(.system(size: 14, design: .monospaced))
-                            .foregroundColor(HealthTheme.ink2)
+                            .foregroundColor(AppTheme.ink2)
                     }
                     Button("授权 / 同步「健康」步数") {
                         Task { await store.authorizeAndSyncSteps() }
                     }
-                    .foregroundColor(HealthTheme.accent)
+                    .foregroundColor(AppTheme.accent)
                 } header: {
                     Text("步数来源")
                 } footer: {
@@ -745,7 +745,7 @@ struct HealthSettingsSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("取消") { dismiss() }
-                        .foregroundColor(HealthTheme.ink2)
+                        .foregroundColor(AppTheme.ink2)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("保存") {
@@ -761,7 +761,7 @@ struct HealthSettingsSheet: View {
                         }
                     }
                     .fontWeight(.semibold)
-                    .foregroundColor(HealthTheme.accent)
+                    .foregroundColor(AppTheme.accent)
                 }
             }
         }
@@ -784,7 +784,7 @@ struct HealthSettingsSheet: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("OpenRouter API Key（安全存储于系统钥匙串）")
                         .font(.system(size: 12))
-                        .foregroundColor(HealthTheme.ink3)
+                        .foregroundColor(AppTheme.ink3)
                     SecureField("sk-or-v1-...", text: $apiKeyText)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
@@ -798,14 +798,14 @@ struct HealthSettingsSheet: View {
                         VStack(alignment: .leading, spacing: 3) {
                             Text("识别模型")
                                 .font(.system(size: 12))
-                                .foregroundColor(HealthTheme.ink3)
+                                .foregroundColor(AppTheme.ink3)
                             Text(selectedModelInfo?.name ?? modelID)
                                 .font(.system(size: 14.5, weight: .medium))
-                                .foregroundColor(HealthTheme.ink)
+                                .foregroundColor(AppTheme.ink)
                                 .lineLimit(1)
                             Text(modelID)
                                 .font(.system(size: 11.5, design: .monospaced))
-                                .foregroundColor(HealthTheme.ink3)
+                                .foregroundColor(AppTheme.ink3)
                                 .lineLimit(1)
                         }
                         Spacer()
@@ -815,7 +815,7 @@ struct HealthSettingsSheet: View {
                         } else {
                             Image(systemName: "chevron.right")
                                 .font(.system(size: 12, weight: .semibold))
-                                .foregroundColor(HealthTheme.ink3)
+                                .foregroundColor(AppTheme.ink3)
                         }
                     }
                     .padding(.vertical, 2)
@@ -826,11 +826,11 @@ struct HealthSettingsSheet: View {
                     HStack {
                         Text("Thinking Effort")
                             .font(.system(size: 13.5))
-                            .foregroundColor(HealthTheme.ink)
+                            .foregroundColor(AppTheme.ink)
                         Spacer()
                         Text(thinkingEffort.label)
                             .font(.system(size: 12, weight: .medium))
-                            .foregroundColor(HealthTheme.accent)
+                            .foregroundColor(AppTheme.accent)
                     }
                     HStack(spacing: 6) {
                         ForEach(ThinkingEffort.allCases) { effort in
@@ -838,10 +838,10 @@ struct HealthSettingsSheet: View {
                                 thinkingEffort = effort
                             }
                             .font(.system(size: 12, weight: thinkingEffort == effort ? .semibold : .medium))
-                            .foregroundColor(thinkingEffort == effort ? .white : HealthTheme.ink2)
+                            .foregroundColor(thinkingEffort == effort ? .white : AppTheme.ink2)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 6)
-                            .background(thinkingEffort == effort ? HealthTheme.accent : HealthTheme.panelSubtle)
+                            .background(thinkingEffort == effort ? AppTheme.accent : AppTheme.panelSubtle)
                             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                             .buttonStyle(.plain)
                         }
@@ -854,7 +854,7 @@ struct HealthSettingsSheet: View {
                 } label: {
                     HStack {
                         Text(testingConnection ? "正在测试连接…" : "测试 AI 接口连接")
-                            .foregroundColor(HealthTheme.accent)
+                            .foregroundColor(AppTheme.accent)
                         Spacer()
                         if testingConnection {
                             ProgressView()
@@ -866,7 +866,7 @@ struct HealthSettingsSheet: View {
                 if let testResult {
                     Text(testResult)
                         .font(.system(size: 12.5))
-                        .foregroundColor(testFailed ? HealthTheme.danger : HealthTheme.olive)
+                        .foregroundColor(testFailed ? AppTheme.danger : AppTheme.olive)
                         .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
                 }
@@ -932,7 +932,7 @@ private struct OpenRouterModelPickerSheet: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
-                .background(HealthTheme.bg)
+                .background(AppTheme.bg)
 
                 Group {
                     if store.isLoadingModels && store.openRouterModels.isEmpty {
@@ -940,20 +940,20 @@ private struct OpenRouterModelPickerSheet: View {
                             ProgressView()
                             Text("正在从 OpenRouter 拉取模型列表…")
                                 .font(.system(size: 13))
-                                .foregroundColor(HealthTheme.ink3)
+                                .foregroundColor(AppTheme.ink3)
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                     } else if let error = store.modelsError, store.openRouterModels.isEmpty {
                         VStack(spacing: 12) {
                             Text(error)
                                 .font(.system(size: 13))
-                                .foregroundColor(HealthTheme.danger)
+                                .foregroundColor(AppTheme.danger)
                                 .multilineTextAlignment(.center)
                             Button("重新拉取") {
                                 Task { await store.loadOpenRouterModels(force: true) }
                             }
                             .font(.system(size: 14, weight: .semibold))
-                            .foregroundColor(HealthTheme.accent)
+                            .foregroundColor(AppTheme.accent)
                         }
                         .padding(24)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -961,13 +961,13 @@ private struct OpenRouterModelPickerSheet: View {
                         VStack(spacing: 8) {
                             Text("没有匹配的模型")
                                 .font(.system(size: 14, weight: .medium))
-                                .foregroundColor(HealthTheme.ink2)
+                                .foregroundColor(AppTheme.ink2)
                             if visionOnly {
                                 Button("切换到「全部模型」") {
                                     visionOnly = false
                                 }
                                 .font(.system(size: 13))
-                                .foregroundColor(HealthTheme.accent)
+                                .foregroundColor(AppTheme.accent)
                             }
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -981,18 +981,18 @@ private struct OpenRouterModelPickerSheet: View {
                                     VStack(alignment: .leading, spacing: 3) {
                                         Text(model.name)
                                             .font(.system(size: 14.5, weight: .medium))
-                                            .foregroundColor(HealthTheme.ink)
+                                            .foregroundColor(AppTheme.ink)
                                             .lineLimit(1)
                                         HStack(spacing: 6) {
                                             Text(model.id)
                                                 .font(.system(size: 11.5, design: .monospaced))
-                                                .foregroundColor(HealthTheme.ink3)
+                                                .foregroundColor(AppTheme.ink3)
                                                 .lineLimit(1)
                                             if model.supportsImageInput {
-                                                modelTag("图片", color: HealthTheme.accent, bg: HealthTheme.accentSoft)
+                                                modelTag("图片", color: AppTheme.accent, bg: AppTheme.accentSoft)
                                             }
                                             if model.supportsReasoning {
-                                                modelTag("思考", color: HealthTheme.gold, bg: HealthTheme.goldSoft)
+                                                modelTag("思考", color: AppTheme.gold, bg: AppTheme.goldSoft)
                                             }
                                         }
                                     }
@@ -1000,7 +1000,7 @@ private struct OpenRouterModelPickerSheet: View {
                                     if model.id == selectedModelID {
                                         Image(systemName: "checkmark")
                                             .font(.system(size: 14, weight: .semibold))
-                                            .foregroundColor(HealthTheme.accent)
+                                            .foregroundColor(AppTheme.accent)
                                     }
                                 }
                                 .padding(.vertical, 2)
@@ -1018,14 +1018,14 @@ private struct OpenRouterModelPickerSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("关闭") { dismiss() }
-                        .foregroundColor(HealthTheme.ink2)
+                        .foregroundColor(AppTheme.ink2)
                 }
                 ToolbarItem(placement: .primaryAction) {
                     Button {
                         Task { await store.loadOpenRouterModels(force: true) }
                     } label: {
                         Image(systemName: "arrow.clockwise")
-                            .foregroundColor(HealthTheme.accent)
+                            .foregroundColor(AppTheme.accent)
                     }
                     .disabled(store.isLoadingModels)
                     .accessibilityLabel("刷新模型列表")

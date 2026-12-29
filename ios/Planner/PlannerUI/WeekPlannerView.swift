@@ -14,10 +14,11 @@ struct WeekGoalRows: View {
             } : nil, edit: { edit(goal) })
             .overlay(alignment: .bottom) {
                 if !showsCheckbox && goal.id != goals.last?.id {
-                    Divider().padding(.leading, 20)
+                    AppTheme.line.opacity(0.7).frame(height: 0.7)
+                        .padding(.leading, 44).padding(.trailing, 12)
                 }
             }
-            .plannerRow(inset: showsCheckbox ? 15 : 20)
+            .plannerRow(inset: PlannerTaskRow.inset)
         }
         .onMove { store.moveWeekGoals(weekKey: key, from: $0, to: $1) }
     }
@@ -50,7 +51,7 @@ struct WeekPlannerView: View {
             WeekGoalRows(store: store, key: info.key) { goal = $0 }
             if store.weekGoals(for: info.key).isEmpty {
                 Button("添加周目标") { addGoal = true }
-                    .buttonStyle(.plain).foregroundStyle(HealthTheme.accent).padding(.vertical, 12).plannerRow()
+                    .buttonStyle(.plain).foregroundStyle(AppTheme.accent).padding(.vertical, 12).plannerRow()
             }
             daysHeader(info).plannerRow()
             ForEach(info.days, id: \.self) { date in dayRow(date).plannerRow() }
@@ -90,36 +91,29 @@ struct WeekPlannerView: View {
     private func goalsHeader(_ info: PlannerWeekInfo) -> some View {
         let goals = store.weekGoals(for: info.key)
         let current = info.key == store.currentWeekKey
-        return VStack(alignment: .leading, spacing: 7) {
-            HStack {
-                Text(current ? "本周目标" : "周目标").font(.headline)
-                Text("\(goals.filter(\.done).count)/\(goals.count)").font(.caption).foregroundStyle(.secondary)
-                Spacer()
-                Button { addGoal = true } label: {
-                    Image(systemName: "plus").frame(width: 40, height: 40).contentShape(Rectangle())
-                }
-                .accessibilityLabel("新增周目标").buttonStyle(.plain)
+        let time = PlannerCalendar.elapsedProgress(start: info.monday,
+            end: PlannerCalendar.addDays(7, to: info.monday), now: store.now)
+        return HStack {
+            PlanHeading(title: current ? "本周目标" : "周目标", detail: goals.completionLabel,
+                        elapsed: current ? ElapsedTime(time: time) : nil)
+            Button { addGoal = true } label: {
+                Image(systemName: "plus").frame(width: 44, height: 44).contentShape(Rectangle())
             }
-            if current {
-                let time = PlannerCalendar.elapsedProgress(start: info.monday,
-                    end: PlannerCalendar.addDays(7, to: info.monday), now: store.now)
-                Text("本周时间已过 \(time.percent)%").font(.caption).foregroundStyle(HealthTheme.gold)
-                TimeSegments(fraction: time.fraction).padding(.bottom, 6)
-            }
+            .accessibilityLabel("新增周目标").buttonStyle(.plain)
+            .foregroundStyle(AppTheme.accent)
         }.padding(.top, 8)
     }
 
     private func daysHeader(_ info: PlannerWeekInfo) -> some View {
         let count = info.dayKeys.filter { !store.dayMIT(for: $0).isEmpty }.count
         return VStack(spacing: 12) {
-            Divider()
+            SectionRule()
             HStack {
-                Text("每日焦点").font(.headline)
-                Text("\(count)/7").font(.caption).foregroundStyle(.secondary)
+                SectionHeading(title: "每日焦点", detail: "\(count)/7")
                 Spacer()
                 if info.key <= store.currentWeekKey {
                     Button("例行记录") { historyDay = min(store.now, info.days[6]) }
-                        .font(.subheadline).foregroundStyle(HealthTheme.accent).buttonStyle(.plain)
+                        .font(.subheadline).foregroundStyle(AppTheme.accent).buttonStyle(.plain)
                 }
             }
         }.padding(.vertical, 12)
@@ -136,14 +130,14 @@ struct WeekPlannerView: View {
                     HStack(spacing: 8) {
                         Text("周\(PlannerCalendar.weekdayChar(for: date)) \(day)")
                             .font(.subheadline.weight(today ? .bold : .regular))
-                            .foregroundStyle(today ? HealthTheme.accent : HealthTheme.ink2)
+                            .foregroundStyle(today ? AppTheme.accent : AppTheme.ink2)
                             .frame(minWidth: 59, alignment: .leading)
                         Text(focus.isEmpty ? "添加焦点" : focus)
-                            .font(.subheadline).foregroundStyle(focus.isEmpty ? HealthTheme.ink3 : HealthTheme.ink)
+                            .font(.subheadline).foregroundStyle(focus.isEmpty ? AppTheme.ink3 : AppTheme.ink)
                             .multilineTextAlignment(.leading)
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                        if today { Text("今天").font(.caption).foregroundStyle(HealthTheme.accent) }
+                        if today { Text("今天").font(.caption).foregroundStyle(AppTheme.accent) }
                         Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.secondary)
                     }
                     .padding(.vertical, 12).contentShape(Rectangle())
@@ -152,11 +146,11 @@ struct WeekPlannerView: View {
                     let snapshot = store.habitSnapshot(forDayKey: key)
                     if snapshot.totalCount > 0 {
                         Button("例行 \(snapshot.doneCount)/\(snapshot.totalCount)") { historyDay = date }
-                            .font(.caption).foregroundStyle(HealthTheme.accent).fixedSize()
+                            .font(.caption).foregroundStyle(AppTheme.accent).fixedSize()
                     }
                 }
             }.buttonStyle(.plain)
-            Divider()
+            SectionRule()
         }
     }
 }
@@ -174,7 +168,8 @@ private struct AddWeekGoals: View {
             List {
                 Section("第 \(week.weekNumber) 周 · \(week.rangeLabel)") {
                     TextField("写下一个周目标", text: $text, axis: .vertical).lineLimit(1...5)
-                        .padding(12).background(HealthTheme.panelSubtle, in: RoundedRectangle(cornerRadius: 8))
+                        .accessibilityIdentifier("weekGoalInput")
+                        .padding(12).background(AppTheme.panelSubtle, in: RoundedRectangle(cornerRadius: 8))
                         .listRowSeparator(.hidden)
                 }
                 Section("从长期待办移入 · 可多选") {
@@ -186,7 +181,7 @@ private struct AddWeekGoals: View {
                         } label: {
                             HStack {
                                 Image(systemName: selected.contains(item.id) ? "checkmark.square.fill" : "square")
-                                    .foregroundStyle(HealthTheme.accent)
+                                    .foregroundStyle(AppTheme.accent)
                                 Text(item.text)
                                 Spacer()
                             }.contentShape(Rectangle())

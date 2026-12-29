@@ -115,6 +115,7 @@ struct MealEntry: Codable, Equatable, Identifiable {
     var fatG: Int?
     var items: [MealFoodItem]
     var aiNote: String
+    var aiModelID: String?
     var status: MealAnalysisStatus
     var errorMessage: String?
 
@@ -192,23 +193,36 @@ struct AIConfig: Codable, Equatable {
     static let openRouterChatURL = URL(string: "https://openrouter.ai/api/v1/chat/completions")!
     static let openRouterModelsURL = URL(string: "https://openrouter.ai/api/v1/models")!
     static let defaultModel = "openai/gpt-4o-mini"
+    static let photoAlternatives: [(id: String, name: String)] = [
+        ("openai/gpt-6.2-sol", "GPT-6.2 Sol"),
+        ("qwen/qwen4-max", "Qwen4 Max"),
+    ]
 
     var model: String
     var thinkingEffort: ThinkingEffort
+    var photoFallbackEnabled: Bool
+
+    var photoFallbacks: [(id: String, name: String)] {
+        guard photoFallbackEnabled else { return [] }
+        let primary = Self.normalizeModelID(model).lowercased().prefix { $0 != ":" }
+        return Self.photoAlternatives.filter { $0.id != primary }
+    }
 
     static let `default` = AIConfig(
         model: defaultModel,
         thinkingEffort: .auto
     )
 
-    init(model: String = defaultModel, thinkingEffort: ThinkingEffort = .auto) {
+    init(model: String = defaultModel, thinkingEffort: ThinkingEffort = .auto, photoFallbackEnabled: Bool = true) {
         self.model = Self.normalizeModelID(model)
         self.thinkingEffort = thinkingEffort
+        self.photoFallbackEnabled = photoFallbackEnabled
     }
 
     enum CodingKeys: String, CodingKey {
         case model
         case thinkingEffort
+        case photoFallbackEnabled
     }
 
     init(from decoder: Decoder) throws {
@@ -216,6 +230,7 @@ struct AIConfig: Codable, Equatable {
         let rawModel = (try? container.decodeIfPresent(String.self, forKey: .model)) ?? Self.defaultModel
         self.model = Self.normalizeModelID(rawModel)
         self.thinkingEffort = (try? container.decodeIfPresent(ThinkingEffort.self, forKey: .thinkingEffort)) ?? .auto
+        self.photoFallbackEnabled = try container.decodeIfPresent(Bool.self, forKey: .photoFallbackEnabled) ?? true
     }
 
     static func normalizeModelID(_ raw: String) -> String {
@@ -398,6 +413,38 @@ struct AIMealAnalysis: Equatable {
     let note: String
 }
 
+struct OpenRouterError: LocalizedError {
+    let code: Int
+    let message: String
+    let type: String
+    let isRegional: Bool
+
+    init(status: Int, error: [String: Any]?, message: String = "") {
+        let metadata = error?["metadata"] as? [String: Any]
+        let embeddedCode = error?["code"] as? Int ?? (error?["code"] as? String).flatMap(Int.init)
+        code = (200...299).contains(status) ? (embeddedCode ?? 0) : status
+        self.message = error?["message"] as? String ?? message
+        type = metadata?["error_type"] as? String ?? ""
+        let details = [self.message, type, metadata?["provider_code"] as? String, metadata?["raw"] as? String]
+            .compactMap { $0 }.joined(separator: " ").lowercased()
+        isRegional = ["region", "country", "location", "territory", "geographic", "地区", "区域", "国家"]
+            .contains { details.contains($0) }
+    }
+
+    var errorDescription: String? {
+        switch code {
+        case 401: return "OpenRouter API Key 无效（401），请检查饮食识别设置。"
+        case 402: return "OpenRouter 余额不足（402）。"
+        case 403 where isRegional: return "当前地区无法使用此模型。"
+        case 403: return "OpenRouter 拒绝请求（403），请检查权限或内容限制。"
+        case 404: return "所选模型不可用（404），请重新选择模型。"
+        case 429: return "请求过于频繁（429），请稍后重试。"
+        case 0: return "AI 接口返回错误：\(message)"
+        default: return "OpenRouter 返回错误（\(code)）\(message.isEmpty ? "" : "：\(message)")"
+        }
+    }
+}
+
 enum HealthAnalytics {
     static let defaultReferenceWeightKg: Double = 65.0
 
@@ -554,24 +601,17 @@ enum HealthAnalytics {
         }
     }
 
-    static func parseChatCompletionEnvelope(_ data: Data) throws -> String {
+    static func parseChatCompletionEnvelope(_ data: Data, status: Int = 200, requireFinalAnswer: Bool = false) throws -> String {
+        let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        let first = (object?["choices"] as? [[String: Any]])?.first
+        // OpenRouter can report a provider failure alongside partial content even on HTTP 200.
+        let error = object?["error"] as? [String: Any] ?? first?["error"] as? [String: Any]
+        let message = (object?["message"] ?? object?["msg"]) as? String ?? ""
+        if !(200...299).contains(status) || error != nil || (first == nil && !message.isEmpty) {
+            throw OpenRouterError(status: status, error: error, message: message)
+        }
         guard !data.isEmpty else {
             throw HealthError.aiRequestFailed("AI 接口返回内容为空，请检查 Base URL 和网络。")
-        }
-
-        struct ErrorWrapper: Decodable {
-            struct Inner: Decodable { let message: String? }
-            let error: Inner?
-            let message: String?
-            let msg: String?
-        }
-
-        if let errObj = try? JSONDecoder().decode(ErrorWrapper.self, from: data) {
-            let apiMsg = (errObj.error?.message ?? errObj.message ?? errObj.msg ?? "")
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-            if !apiMsg.isEmpty && (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["choices"] == nil {
-                throw HealthError.aiRequestFailed("AI 接口返回错误：\(apiMsg)")
-            }
         }
 
         let rawPreview = String(data: data.prefix(240), encoding: .utf8)?
@@ -581,23 +621,35 @@ enum HealthAnalytics {
             throw HealthError.aiRequestFailed("接口返回了网页而非 JSON，请检查 Base URL 是否完整（通常需以 /v1 结尾）。")
         }
 
-        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+        guard let root = object else {
             let snippet = String(rawPreview.prefix(100))
             throw HealthError.aiRequestFailed("接口返回的不是合法 JSON：\(snippet)")
         }
 
-        if let choices = root["choices"] as? [[String: Any]], let first = choices.first {
+        if let first {
+            let finish = first["finish_reason"] as? String
+            if finish == "content_filter" {
+                throw OpenRouterError(status: 403, error: nil)
+            }
+            if requireFinalAnswer && (finish == "length" || finish == "error") {
+                throw HealthError.aiRequestFailed("模型未完整返回识别结果。")
+            }
             if let message = first["message"] as? [String: Any] {
+                if let refusal = message["refusal"] as? String, !refusal.isEmpty {
+                    throw OpenRouterError(status: 403, error: nil)
+                }
                 let contentText = extractTextField(message["content"])
                 if !contentText.isEmpty { return contentText }
-                let reasoningText = extractTextField(message["reasoning_content"] ?? message["reasoning"])
-                if !reasoningText.isEmpty { return reasoningText }
+                if !requireFinalAnswer {
+                    let reasoningText = extractTextField(message["reasoning_content"] ?? message["reasoning"])
+                    if !reasoningText.isEmpty { return reasoningText }
+                }
             }
             if let legacyText = first["text"] as? String {
                 let trimmed = legacyText.trimmingCharacters(in: .whitespacesAndNewlines)
                 if !trimmed.isEmpty { return trimmed }
             }
-            if let finish = first["finish_reason"] as? String, !finish.isEmpty {
+            if let finish, !finish.isEmpty {
                 throw HealthError.aiRequestFailed("模型未输出文本（finish_reason: \(finish)），请重试或更换模型。")
             }
         }
@@ -626,7 +678,7 @@ enum HealthAnalytics {
         return ""
     }
 
-    static func parseAIResponse(_ rawContent: String) throws -> AIMealAnalysis {
+    static func parseAIResponse(_ rawContent: String, requirePhotoDetails: Bool = false) throws -> AIMealAnalysis {
         let cleaned = extractJSONObject(from: rawContent)
         guard let data = cleaned.data(using: .utf8) else {
             throw HealthError.aiParseFailed("返回文本为空")
@@ -650,27 +702,52 @@ enum HealthAnalytics {
         } catch {
             throw HealthError.aiParseFailed("格式非合法 JSON")
         }
-        let parsedItems: [MealFoodItem] = (decoded.items ?? []).compactMap { item in
+        let title = (decoded.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let note = (decoded.note ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let items = decoded.items ?? []
+        if requirePhotoDetails {
+            let macros = [decoded.protein_g, decoded.carbs_g, decoded.fat_g].compactMap { $0 }
+            guard !title.isEmpty, !note.isEmpty, (1...5).contains(items.count),
+                  let total = decoded.calories, (0...15000).contains(total),
+                  macros.count == 3, macros.allSatisfy({ (0...5000).contains($0) }),
+                  total > 0 || macros.allSatisfy({ $0 == 0 }) else {
+                throw HealthError.aiParseFailed("未能可靠估算这张照片，请补充食物和份量。")
+            }
+        }
+        func rounded(_ value: Double) throws -> Int {
+            guard let result = Int(exactly: value.rounded()) else {
+                throw HealthError.aiParseFailed("数值超出合理范围")
+            }
+            return result
+        }
+        let parsedItems: [MealFoodItem] = try items.compactMap { item in
             let name = (item.name ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            if requirePhotoDetails {
+                guard !name.isEmpty, let kcal = item.calories, (0...10000).contains(kcal) else {
+                    throw HealthError.aiParseFailed("食物明细不完整")
+                }
+            }
             guard !name.isEmpty else { return nil }
-            let kcal = max(0, min(10000, Int((item.calories ?? 0).rounded())))
+            let kcal = try max(0, min(10000, rounded(item.calories ?? 0)))
             return MealFoodItem(name: name, calories: kcal)
         }
         let sumItems = parsedItems.reduce(0) { $0 + $1.calories }
-        let rawTotal = decoded.calories.map { Int($0.rounded()) } ?? sumItems
+        let rawTotal = try decoded.calories.map(rounded) ?? sumItems
         guard rawTotal >= 0, rawTotal <= 15000 else {
             throw HealthError.aiParseFailed("热量数值超出合理范围")
         }
-        let title = (decoded.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if requirePhotoDetails && rawTotal != sumItems {
+            throw HealthError.aiParseFailed("食物明细与总热量不一致")
+        }
         let finalTitle = title.isEmpty ? (parsedItems.first?.name ?? "餐食记录") : title
         return AIMealAnalysis(
             title: finalTitle,
             calories: rawTotal,
-            proteinG: decoded.protein_g.map { max(0, Int($0.rounded())) },
-            carbsG: decoded.carbs_g.map { max(0, Int($0.rounded())) },
-            fatG: decoded.fat_g.map { max(0, Int($0.rounded())) },
+            proteinG: try decoded.protein_g.map { max(0, try rounded($0)) },
+            carbsG: try decoded.carbs_g.map { max(0, try rounded($0)) },
+            fatG: try decoded.fat_g.map { max(0, try rounded($0)) },
             items: parsedItems,
-            note: (decoded.note ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            note: note
         )
     }
 

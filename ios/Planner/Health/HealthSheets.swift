@@ -508,18 +508,34 @@ struct MealDetailSheet: View {
                                             .foregroundColor(HealthTheme.ink3)
                                             .padding(.top, 2)
                                     }
+                                    if let model = meal.aiModelID {
+                                        Text("识别模型：\(model)")
+                                            .font(.caption)
+                                            .foregroundColor(HealthTheme.ink3)
+                                    }
                                 }
                                 .healthCard(padding: 16)
                             }
 
+                            if meal.status == .failed, let message = meal.errorMessage {
+                                Text(message)
+                                    .font(.footnote)
+                                    .foregroundColor(HealthTheme.danger)
+                            }
+
                             HStack(spacing: 10) {
                                 Button {
-                                    store.retryMealAnalysis(mealId: meal.id)
+                                    store.retryMealAnalysis(mealId: meal.id, description: descText)
                                     dismiss()
                                 } label: {
                                     HStack(spacing: 6) {
-                                        Image(systemName: "arrow.clockwise")
-                                        Text("重新识别")
+                                        if meal.status == .analyzing {
+                                            ProgressView().controlSize(.small)
+                                            Text(store.activeFallbacks[meal.id] == nil ? "识别中…" : "备用模型识别中…")
+                                        } else {
+                                            Image(systemName: "arrow.clockwise")
+                                            Text("重新识别")
+                                        }
                                     }
                                     .font(.system(size: 14, weight: .medium))
                                     .foregroundColor(HealthTheme.accent)
@@ -529,6 +545,7 @@ struct MealDetailSheet: View {
                                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                                     .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(HealthTheme.lineStrong, lineWidth: 1))
                                 }
+                                .disabled(meal.status == .analyzing)
 
                                 Button(role: .destructive) {
                                     confirmDelete = true
@@ -547,6 +564,11 @@ struct MealDetailSheet: View {
                         .padding(16)
                     }
                     .background(HealthTheme.bg)
+                    .onChange(of: meal) { [meal] updated in
+                        guard meal.status == .analyzing, updated.status == .ready else { return }
+                        if titleText == meal.title { titleText = updated.title }
+                        if caloriesText == "\(meal.calories)" { caloriesText = "\(updated.calories)" }
+                    }
                     .task(id: meal.photoFilename) {
                         if !initialized {
                             slot = meal.slot
@@ -660,8 +682,7 @@ struct HealthSettingsSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var limitText = ""
-    @State private var modelID = ""
-    @State private var thinkingEffort: ThinkingEffort = .auto
+    @State private var ai = AIConfig.default
     @State private var apiKeyText = ""
     @State private var showModelPicker = false
     @State private var testingConnection = false
@@ -671,7 +692,7 @@ struct HealthSettingsSheet: View {
     private let limitPresets = [1500, 1800, 2000, 2200]
 
     private var selectedModelInfo: OpenRouterModel? {
-        store.openRouterModels.first { $0.id == modelID }
+        store.openRouterModels.first { $0.id == ai.model }
     }
 
     var body: some View {
@@ -753,8 +774,7 @@ struct HealthSettingsSheet: View {
                         Task {
                             await store.saveSettings(
                                 dailyLimit: limit,
-                                model: modelID,
-                                thinkingEffort: thinkingEffort,
+                                ai: ai,
                                 apiKey: apiKeyText
                             )
                             dismiss()
@@ -767,14 +787,12 @@ struct HealthSettingsSheet: View {
         }
         .onAppear {
             limitText = "\(store.data.settings.dailyCalorieLimit)"
-            modelID = store.data.settings.ai.model
-            thinkingEffort = store.data.settings.ai.thinkingEffort
+            ai = store.data.settings.ai
             apiKeyText = store.apiKey
         }
         .onChange(of: store.data.settings) { settings in
             limitText = String(settings.dailyCalorieLimit)
-            modelID = settings.ai.model
-            thinkingEffort = settings.ai.thinkingEffort
+            ai = settings.ai
         }
     }
 
@@ -796,14 +814,14 @@ struct HealthSettingsSheet: View {
                 } label: {
                     HStack(spacing: 10) {
                         VStack(alignment: .leading, spacing: 3) {
-                            Text("识别模型")
+                            Text("首选模型")
                                 .font(.system(size: 12))
                                 .foregroundColor(HealthTheme.ink3)
-                            Text(selectedModelInfo?.name ?? modelID)
+                            Text(selectedModelInfo?.name ?? ai.model)
                                 .font(.system(size: 14.5, weight: .medium))
                                 .foregroundColor(HealthTheme.ink)
                                 .lineLimit(1)
-                            Text(modelID)
+                            Text(ai.model)
                                 .font(.system(size: 11.5, design: .monospaced))
                                 .foregroundColor(HealthTheme.ink3)
                                 .lineLimit(1)
@@ -828,20 +846,20 @@ struct HealthSettingsSheet: View {
                             .font(.system(size: 13.5))
                             .foregroundColor(HealthTheme.ink)
                         Spacer()
-                        Text(thinkingEffort.label)
+                        Text(ai.thinkingEffort.label)
                             .font(.system(size: 12, weight: .medium))
                             .foregroundColor(HealthTheme.accent)
                     }
                     HStack(spacing: 6) {
                         ForEach(ThinkingEffort.allCases) { effort in
                             Button(effort.label) {
-                                thinkingEffort = effort
+                                ai.thinkingEffort = effort
                             }
-                            .font(.system(size: 12, weight: thinkingEffort == effort ? .semibold : .medium))
-                            .foregroundColor(thinkingEffort == effort ? .white : HealthTheme.ink2)
+                            .font(.system(size: 12, weight: ai.thinkingEffort == effort ? .semibold : .medium))
+                            .foregroundColor(ai.thinkingEffort == effort ? .white : HealthTheme.ink2)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 6)
-                            .background(thinkingEffort == effort ? HealthTheme.accent : HealthTheme.panelSubtle)
+                            .background(ai.thinkingEffort == effort ? HealthTheme.accent : HealthTheme.panelSubtle)
                             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                             .buttonStyle(.plain)
                         }
@@ -853,7 +871,7 @@ struct HealthSettingsSheet: View {
                     runConnectionTest()
                 } label: {
                     HStack {
-                        Text(testingConnection ? "正在测试连接…" : "测试 AI 接口连接")
+                        Text(testingConnection ? "正在测试连接…" : "测试首选模型连接")
                             .foregroundColor(HealthTheme.accent)
                         Spacer()
                         if testingConnection {
@@ -873,20 +891,37 @@ struct HealthSettingsSheet: View {
             } header: {
                 Text("OpenRouter AI 配置")
             } footer: {
-                Text("仅需填写 OpenRouter API Key；模型列表从 OpenRouter 自动拉取，支持搜索。Thinking Effort 仅对支持思考推理的模型生效。")
+                Text("Thinking Effort 仅适用于支持推理的首选模型。")
+            }
+            Section {
+                Toggle("自动切换备用模型", isOn: $ai.photoFallbackEnabled)
+                    .tint(HealthTheme.accent)
+                if ai.photoFallbackEnabled {
+                    ForEach(Array(ai.photoFallbacks.enumerated()), id: \.element.id) { index, model in
+                        Label(model.name, systemImage: "\(index + 1).circle")
+                            .font(.subheadline)
+                            .foregroundColor(HealthTheme.ink2)
+                    }
+                }
+            } header: {
+                Text("照片识别")
+            } footer: {
+                if ai.photoFallbackEnabled {
+                    Text("识别失败时，照片和补充说明会通过 OpenRouter 依次发送给备用模型，可能产生额外费用。")
+                }
             }
         }
         .navigationTitle("饮食识别")
         .task { await store.loadOpenRouterModels() }
         .sheet(isPresented: $showModelPicker) {
-            OpenRouterModelPickerSheet(store: store, selectedModelID: $modelID)
+            OpenRouterModelPickerSheet(store: store, selectedModelID: $ai.model)
         }
     }
 
     private func runConnectionTest() {
         testingConnection = true
         testResult = nil
-        let cfg = AIConfig(model: modelID, thinkingEffort: thinkingEffort)
+        let cfg = ai
         let key = apiKeyText
         Task {
             defer { testingConnection = false }

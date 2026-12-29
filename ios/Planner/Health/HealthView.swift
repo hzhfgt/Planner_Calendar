@@ -686,7 +686,7 @@ private struct MealRowView: View {
                         HStack(spacing: 6) {
                             ProgressView()
                                 .scaleEffect(0.65)
-                            Text("AI 正在估算热量…")
+                            Text(store.activeFallbacks[meal.id] == nil ? "AI 正在估算热量…" : "备用模型正在估算热量…")
                                 .font(.system(size: 11.5))
                                 .foregroundColor(HealthTheme.ink3)
                         }

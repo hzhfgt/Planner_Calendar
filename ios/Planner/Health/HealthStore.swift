@@ -14,6 +14,7 @@ final class HealthStore: ObservableObject {
     @Published private(set) var openRouterModels: [OpenRouterModel] = []
     @Published private(set) var isLoadingModels = false
     @Published private(set) var modelsError: String?
+    @Published private(set) var activeFallbacks: [String: String] = [:]
     @Published var bannerError: String?
     @Published var toastMessage: String?
 
@@ -22,6 +23,7 @@ final class HealthStore: ObservableObject {
     private var hasLoadedFromDisk = false
     private var loadTask: Task<Void, Never>?
     private var toastTask: Task<Void, Never>?
+    private var analysisTasks: [String: Task<Void, Never>] = [:]
 
     init(files: HealthFiles = HealthFiles(), stepsService: HealthKitStepsService = HealthKitStepsService()) {
         self.files = files
@@ -230,8 +232,11 @@ final class HealthStore: ObservableObject {
             jpegData = compressed
             photoFilename = try? await files.savePhoto(compressed, id: mealId)
         }
+        if image != nil, photoFilename == nil, manualCalories == nil {
+            bannerError = "未能保存餐食照片，请检查储存空间后重新添加。"
+            return
+        }
 
-        let useManual = manualCalories != nil
         let initialTitle: String
         if let manualCalories {
             initialTitle = cleanDesc.isEmpty ? "餐食记录" : String(cleanDesc.prefix(16))
@@ -254,7 +259,7 @@ final class HealthStore: ObservableObject {
             return
         }
 
-        initialTitle = cleanDesc.isEmpty ? "正在识别餐食…" : String(cleanDesc.prefix(16))
+        initialTitle = cleanDesc.isEmpty ? "餐食照片" : String(cleanDesc.prefix(16))
         var placeholder = MealEntry(
             id: mealId,
             dateKey: dayKey,
@@ -269,50 +274,58 @@ final class HealthStore: ObservableObject {
         var next = data
         next.meals.insert(placeholder, at: 0)
         guard await persist(next) else { return }
-        _ = useManual
-
-        let config = data.settings.ai
-        let key = apiKey
-        Task { [weak self] in
-            await self?.runAIAnalysis(mealId: mealId, photoData: jpegData, description: cleanDesc, config: config, apiKey: key)
-        }
+        startAnalysis(for: placeholder, photoData: jpegData)
     }
 
-    func retryMealAnalysis(mealId: String) {
-        guard let meal = data.meals.first(where: { $0.id == mealId }) else { return }
-        var next = data
-        if let idx = next.meals.firstIndex(where: { $0.id == mealId }) {
-            next.meals[idx].status = .analyzing
-            next.meals[idx].errorMessage = nil
+    func retryMealAnalysis(mealId: String, description: String? = nil) {
+        guard var meal = data.meals.first(where: { $0.id == mealId }),
+              meal.status != .analyzing, analysisTasks[mealId] == nil else { return }
+        if let description {
+            meal.userDescription = description.trimmingCharacters(in: .whitespacesAndNewlines)
         }
-        let config = data.settings.ai
-        let key = apiKey
-        let desc = meal.userDescription
-        let filename = meal.photoFilename
-        Task { [weak self] in
+        startAnalysis(for: meal, photoData: nil)
+    }
+
+    private func startAnalysis(for meal: MealEntry, photoData: Data?) {
+        let mealId = meal.id
+        analysisTasks[mealId] = Task { [weak self] in
             guard let self else { return }
-            _ = await self.persist(next, silent: true)
-            let photoData = filename != nil ? await self.files.readPhotoData(filename: filename!) : nil
-            await self.runAIAnalysis(mealId: mealId, photoData: photoData, description: desc, config: config, apiKey: key)
+            defer {
+                self.analysisTasks[mealId] = nil
+                self.activeFallbacks[mealId] = nil
+            }
+            guard !Task.isCancelled else { return }
+            if meal.status != .analyzing {
+                var next = self.data
+                guard let idx = next.meals.firstIndex(where: { $0.id == mealId }) else { return }
+                next.meals[idx].userDescription = meal.userDescription
+                next.meals[idx].status = .analyzing
+                next.meals[idx].errorMessage = nil
+                guard await self.persist(next, silent: true) else { return }
+            }
+            await self.runAIAnalysis(meal: meal, photoData: photoData)
         }
     }
 
-    private func runAIAnalysis(
-        mealId: String,
-        photoData: Data?,
-        description: String,
-        config: AIConfig,
-        apiKey: String
-    ) async {
+    private func runAIAnalysis(meal: MealEntry, photoData: Data?) async {
+        let mealId = meal.id
+        let config = data.settings.ai
         do {
+            var photo = photoData
+            if photo == nil, let filename = meal.photoFilename {
+                photo = await files.readPhotoData(filename: filename)
+                guard photo != nil else { throw HealthError.aiRequestFailed("原照片已丢失，请重新添加。") }
+            }
             let analysis = try await MealAIService.analyzeMeal(
-                photoData: photoData,
-                description: description,
+                photoData: photo,
+                description: meal.userDescription,
                 config: config,
-                apiKey: apiKey
+                apiKey: apiKey,
+                onFallback: { model in self.activeFallbacks[mealId] = model }
             )
+            guard !Task.isCancelled else { return }
             var next = data
-            guard let idx = next.meals.firstIndex(where: { $0.id == mealId }) else { return }
+            guard let idx = next.meals.firstIndex(where: { $0.id == mealId && $0.status == .analyzing }) else { return }
             next.meals[idx].title = analysis.title
             next.meals[idx].calories = analysis.calories
             next.meals[idx].proteinG = analysis.proteinG
@@ -320,14 +333,16 @@ final class HealthStore: ObservableObject {
             next.meals[idx].fatG = analysis.fatG
             next.meals[idx].items = analysis.items
             next.meals[idx].aiNote = analysis.note
+            next.meals[idx].aiModelID = activeFallbacks[mealId] ?? config.model
             next.meals[idx].status = .ready
             next.meals[idx].errorMessage = nil
             if await persist(next, silent: true) {
                 showToast("已识别：\(analysis.title) · \(analysis.calories) kcal")
             }
         } catch {
+            guard !Task.isCancelled else { return }
             var next = data
-            guard let idx = next.meals.firstIndex(where: { $0.id == mealId }) else { return }
+            guard let idx = next.meals.firstIndex(where: { $0.id == mealId && $0.status == .analyzing }) else { return }
             next.meals[idx].status = .failed
             next.meals[idx].errorMessage = error.localizedDescription
             _ = await persist(next, silent: true)
@@ -337,6 +352,7 @@ final class HealthStore: ObservableObject {
     func updateMeal(id: String, title: String, calories: Int, description: String, slot: String?) async {
         var next = data
         guard let idx = next.meals.firstIndex(where: { $0.id == id }) else { return }
+        analysisTasks[id]?.cancel()
         let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
         next.meals[idx].title = trimmedTitle.isEmpty ? "餐食记录" : trimmedTitle
         next.meals[idx].slot = slot
@@ -350,6 +366,7 @@ final class HealthStore: ObservableObject {
     }
 
     func deleteMeal(id: String) async {
+        analysisTasks[id]?.cancel()
         var next = data
         let removed = next.meals.first { $0.id == id }
         next.meals.removeAll { $0.id == id }
@@ -381,11 +398,10 @@ final class HealthStore: ObservableObject {
         }
     }
 
-    func saveSettings(dailyLimit: Int, model: String, thinkingEffort: ThinkingEffort, apiKey newKey: String) async {
+    func saveSettings(dailyLimit: Int, ai: AIConfig, apiKey newKey: String) async {
         var next = data
         next.settings.dailyCalorieLimit = max(500, min(10000, dailyLimit))
-        next.settings.ai.model = AIConfig.normalizeModelID(model)
-        next.settings.ai.thinkingEffort = thinkingEffort
+        next.settings.ai = ai
         HealthKeychain.saveAPIKey(newKey)
         apiKey = newKey.trimmingCharacters(in: .whitespacesAndNewlines)
         if await persist(next) {

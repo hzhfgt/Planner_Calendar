@@ -16,37 +16,38 @@ struct HealthView: View {
     @State private var showWeightHistory = false
     @State private var selectedMeal: MealEntry?
     @State private var scrubbedWeight: WeightEntry?
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .largeTitle) private var calorieSize: CGFloat = 45
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 14) {
-                    headerBar.padding(.horizontal, 20)
+                VStack(spacing: 0) {
+                    headerBar
                     if let error = store.bannerError { errorBanner(error) }
-                    quickActionRow.padding(.horizontal, 20)
-                    calorieSummaryCard
-                    mealsCard.padding(.horizontal, 20)
-                    VStack(spacing: 0) {
-                        Divider()
-                        Button { weightDay = EntryDay(id: store.selectedDateKey) } label: {
-                            healthLink("体重", "scalemass", store.weightEntry(forDayKey: store.selectedDateKey).map { String(format: "%.1f kg", $0.weightKg) } ?? "未记录")
-                        }
-                        Divider()
-                        NavigationLink {
-                            ScrollView {
-                                VStack(spacing: 16) {
-                                    weightTrendCard
-                                    Divider()
-                                    weeklyCalorieCard
-                                }.padding(20)
-                            }
-                            .navigationTitle("健康趋势").navigationBarTitleDisplayMode(.inline)
-                        } label: { healthLink("健康趋势", "chart.xyaxis.line", "体重 · 热量") }
-                        .accessibilityIdentifier("健康趋势")
+                    calorieSummary
+                    quickActionRow
+                    mealsList.padding(.top, 25).padding(.bottom, 12)
+                    SectionRule()
+                    Button { weightDay = EntryDay(id: store.selectedDateKey) } label: {
+                        let weight = store.weightEntry(forDayKey: store.selectedDateKey)
+                        healthLink("体重", "scalemass", weight.map { String(format: "%.1f kg", $0.weightKg) } ?? "未记录")
                     }
-                    .padding(.horizontal, 20)
+                    SectionRule()
+                    NavigationLink {
+                        ScrollView {
+                            VStack(spacing: 16) {
+                                weightTrendCard
+                                SectionRule()
+                                weeklyCalorieCard
+                            }.padding(AppTheme.inset)
+                        }
+                        .navigationTitle("健康趋势").navigationBarTitleDisplayMode(.inline)
+                    } label: { healthLink("健康趋势", "chart.xyaxis.line", "体重 · 热量") }
+                    .accessibilityIdentifier("健康趋势")
                 }
-                .padding(.top, 8).padding(.bottom, 26)
+                .padding(.horizontal, AppTheme.inset)
+                .padding(.top, 3).padding(.bottom, 26)
             }
             .refreshable { await store.syncSteps(requestPermission: false) }
             .navigationTitle("健康")
@@ -55,7 +56,7 @@ struct HealthView: View {
         .overlay(alignment: .bottom) {
             if let toast = store.toastMessage {
                 Text(toast).font(.subheadline).foregroundStyle(.white)
-                    .padding(12).background(HealthTheme.accent, in: Capsule()).padding(.bottom)
+                    .padding(12).background(AppTheme.accent, in: Capsule()).padding(.bottom)
             }
         }
         .task {
@@ -88,281 +89,236 @@ struct HealthView: View {
     // MARK: - Header
 
     private var headerBar: some View {
-        HStack(alignment: .center, spacing: 10) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("健康")
-                    .font(.system(size: 22, weight: .bold))
-                    .foregroundColor(HealthTheme.ink)
-                Text(HealthDate.headerLabel(for: HealthDate.date(fromDayKey: store.selectedDateKey) ?? Date()))
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundColor(HealthTheme.ink3)
+        let title = Text("健康").font(.title3.bold()).foregroundStyle(AppTheme.ink)
+        let date = Text(HealthDate.headerLabel(for: HealthDate.date(fromDayKey: store.selectedDateKey) ?? Date()))
+            .font(.footnote).foregroundStyle(AppTheme.ink2)
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    title
+                    date
+                }.fixedSize()
+                Spacer(minLength: 0)
+                dayControls.fixedSize()
             }
-
-            Spacer()
-
-            HStack(spacing: 4) {
-                Button {
-                    store.shiftSelectedDay(by: -1)
-                } label: {
-                    Image(systemName: "chevron.left")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundColor(HealthTheme.ink2)
-                        .frame(width: 28, height: 28)
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    title
+                    Spacer()
+                    date
                 }
-                .accessibilityLabel("前一天")
-
-                Button {
-                    store.jumpToToday()
-                } label: {
-                    Text(HealthDate.shortLabel(forDayKey: store.selectedDateKey, todayKey: store.todayKey))
-                        .font(.system(size: 12.5, weight: .semibold))
-                        .foregroundColor(store.isViewingToday ? HealthTheme.accent : HealthTheme.ink)
-                        .frame(minWidth: 52)
-                }
-                .accessibilityLabel("回到今天")
-
-                Button {
-                    store.shiftSelectedDay(by: 1)
-                } label: {
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundColor(store.canGoForwardDay ? HealthTheme.ink2 : HealthTheme.ink3.opacity(0.35))
-                        .frame(width: 28, height: 28)
-                }
-                .disabled(!store.canGoForwardDay)
-                .accessibilityLabel("后一天")
+                dayControls.frame(maxWidth: .infinity, alignment: .trailing)
             }
-            .padding(.horizontal, 4)
-            .padding(.vertical, 2)
-            .background(HealthTheme.panel)
-            .clipShape(Capsule())
-            .overlay(Capsule().stroke(HealthTheme.line, lineWidth: 1))
+        }
+    }
 
-            Button {
-                showSettings = true
-            } label: {
-                Image(systemName: "gearshape")
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundColor(HealthTheme.ink2)
-                    .frame(width: 34, height: 34)
-                    .background(HealthTheme.panel)
-                    .clipShape(Circle())
-                    .overlay(Circle().stroke(HealthTheme.line, lineWidth: 1))
+    private var dayControls: some View {
+        HStack(spacing: 0) {
+            Button { store.shiftSelectedDay(by: -1) } label: {
+                Image(systemName: "chevron.left").frame(width: 44, height: 44)
             }
+            .accessibilityLabel("前一天")
+
+            Button { store.jumpToToday() } label: {
+                Text(HealthDate.shortLabel(forDayKey: store.selectedDateKey, todayKey: store.todayKey))
+                    .font(.subheadline.weight(.semibold))
+                    .frame(minWidth: 44, minHeight: 44)
+            }
+            .accessibilityLabel("回到今天")
+
+            Button { store.shiftSelectedDay(by: 1) } label: {
+                Image(systemName: "chevron.right").frame(width: 44, height: 44)
+            }
+            .disabled(!store.canGoForwardDay)
+            .accessibilityLabel("后一天")
+
+            Button { showSettings = true } label: {
+                Image(systemName: "gearshape").font(.body.weight(.medium)).frame(width: 44, height: 44)
+            }
+            .padding(.trailing, -10)
             .accessibilityLabel("健康设置")
         }
-        .padding(.vertical, 2)
+        .font(.footnote.weight(.semibold))
     }
 
     private func errorBanner(_ message: String) -> some View {
         HStack(spacing: 10) {
             Text(message)
                 .font(.system(size: 12.5))
-                .foregroundColor(HealthTheme.danger)
+                .foregroundColor(AppTheme.danger)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Button("关闭") {
                 store.bannerError = nil
             }
             .font(.system(size: 12, weight: .medium))
-            .foregroundColor(HealthTheme.danger)
+            .foregroundColor(AppTheme.danger)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
-        .background(HealthTheme.panel)
+        .background(AppTheme.panel)
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .stroke(HealthTheme.danger.opacity(0.3), lineWidth: 1)
+                .stroke(AppTheme.danger.opacity(0.3), lineWidth: 1)
         )
     }
 
     private func healthLink(_ title: String, _ icon: String, _ value: String) -> some View {
-        HStack {
-            Label(title, systemImage: icon).font(.headline)
-            Spacer()
-            Text(value).font(.subheadline).foregroundStyle(.secondary)
-            Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
-        }.frame(minHeight: 54).contentShape(Rectangle())
+        HStack(spacing: 10) {
+            Image(systemName: icon).font(.body).frame(width: 22).foregroundStyle(AppTheme.moss)
+            Text(title).font(.callout.weight(.medium)).foregroundStyle(AppTheme.ink)
+            Spacer(minLength: 0)
+            Text(value).font(.subheadline).foregroundStyle(AppTheme.ink2)
+            Image(systemName: "chevron.right").font(.caption.weight(.medium)).foregroundStyle(AppTheme.ink3)
+        }
+        .frame(minHeight: 56).contentShape(Rectangle())
     }
 
     private var quickActionRow: some View {
-        HStack(spacing: 10) {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+        return layout {
             Button { mealDay = EntryDay(id: store.selectedDateKey) } label: {
                 Label("记一餐", systemImage: "fork.knife")
                     .foregroundStyle(.white).frame(maxWidth: .infinity, minHeight: 48)
-                    .background(HealthTheme.accent, in: RoundedRectangle(cornerRadius: 8))
+                    .background(AppTheme.accent, in: RoundedRectangle(cornerRadius: 8))
             }.accessibilityIdentifier("healthLogMealButton")
             Button { weightDay = EntryDay(id: store.selectedDateKey) } label: {
                 Label("记体重", systemImage: "scalemass")
-                    .foregroundStyle(HealthTheme.accent).frame(maxWidth: .infinity, minHeight: 48)
-                    .background(HealthTheme.accentSoft, in: RoundedRectangle(cornerRadius: 8))
+                    .foregroundStyle(AppTheme.accent).frame(maxWidth: .infinity, minHeight: 48)
+                    .background(AppTheme.accentSoft, in: RoundedRectangle(cornerRadius: 8))
             }.accessibilityIdentifier("healthLogWeightButton")
-        }.font(.headline).buttonStyle(.plain)
+        }.font(.callout.weight(.semibold)).buttonStyle(.plain)
     }
 
-    // MARK: - Calorie Summary Card
+    // MARK: - Calorie summary
 
-    private var calorieSummaryCard: some View {
+    private var calorieSummary: some View {
         let summary = store.selectedDaySummary
         let statusColor = summary.isOverBudget
-            ? HealthTheme.danger
-            : (summary.progress >= 0.85 ? HealthTheme.gold : HealthTheme.accent)
+            ? AppTheme.danger
+            : (summary.progress >= 0.85 ? AppTheme.gold : AppTheme.accent)
 
-        return VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .firstTextBaseline) {
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack {
                 Text(summary.isOverBudget ? "超出热量" : "剩余热量")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(HealthTheme.ink2)
-
+                    .font(.subheadline.weight(.medium)).foregroundStyle(AppTheme.ink2)
                 Spacer()
-
                 if store.isSyncingSteps {
-                    ProgressView()
-                        .scaleEffect(0.7)
+                    ProgressView().controlSize(.small)
                 } else {
                     Button {
                         Task { await store.authorizeAndSyncSteps() }
                     } label: {
                         HStack(spacing: 4) {
                             Image(systemName: "figure.walk")
-                                .font(.system(size: 11, weight: .semibold))
-                            Text("\(summary.steps) 步")
-                                .font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                            Text("\(summary.steps) 步").monospacedDigit()
                         }
-                        .foregroundColor(HealthTheme.accent)
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 4)
-                        .background(HealthTheme.accentSoft)
-                        .clipShape(Capsule())
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(AppTheme.accent)
+                        .padding(.horizontal, 10).padding(.vertical, 6)
+                        .background(AppTheme.accent.opacity(0.065), in: Capsule())
+                        .frame(minHeight: 44).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("同步健康步数，当前 \(summary.steps) 步")
                 }
             }
+            .frame(minHeight: 44)
 
             HStack(alignment: .lastTextBaseline, spacing: 6) {
                 Text("\(abs(summary.remaining))")
-                    .font(.system(size: 42, weight: .bold, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundColor(statusColor)
+                    .font(.system(size: calorieSize, weight: .semibold, design: .rounded))
+                    .monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
+                    .foregroundStyle(statusColor)
                 Text("kcal")
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundColor(HealthTheme.ink3)
-
-                Spacer()
-
+                    .font(.subheadline.weight(.medium)).foregroundStyle(AppTheme.ink2)
+                    .fixedSize()
+                Spacer(minLength: 0)
                 if summary.analyzingCount > 0 {
                     Text("识别中 \(summary.analyzingCount)")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundColor(HealthTheme.gold)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background(HealthTheme.goldSoft)
-                        .clipShape(Capsule())
+                        .font(.caption.weight(.medium)).foregroundStyle(AppTheme.gold)
+                        .padding(.horizontal, 8).padding(.vertical, 3)
+                        .background(AppTheme.goldSoft, in: Capsule())
                 }
             }
 
             GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule()
-                        .fill(HealthTheme.line)
-                    Capsule()
-                        .fill(statusColor)
-                        .frame(width: max(summary.intakeCalories > 0 ? 6 : 0, geo.size.width * summary.progress))
-                }
+                let width = max(summary.intakeCalories > 0 ? 6 : 0, geo.size.width * summary.progress)
+                Capsule().fill(AppTheme.line)
+                    .overlay(alignment: .leading) { Capsule().fill(statusColor).frame(width: width) }
             }
-            .frame(height: 6)
+            .frame(height: 5)
+            .padding(.top, 11).padding(.bottom, 17)
 
-            HStack(spacing: 0) {
-                calorieMetricCell(
-                    label: "每日上限",
-                    value: "\(summary.dailyLimit)",
-                    accent: HealthTheme.ink
-                ) {
-                    showSettings = true
-                }
-                dividerLine
-                calorieMetricCell(
-                    label: "步数消耗",
-                    value: "+\(summary.stepCalories)",
-                    accent: HealthTheme.olive
-                )
-                dividerLine
-                calorieMetricCell(
-                    label: "已摄入",
-                    value: "\(summary.intakeCalories)",
-                    accent: summary.isOverBudget ? HealthTheme.danger : HealthTheme.ink
-                )
+            let metrics = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(spacing: 10))
+                : AnyLayout(HStackLayout(spacing: 0))
+            metrics {
+                Button { showSettings = true } label: {
+                    calorieMetric("每日上限", summary.dailyLimit.formatted())
+                }.buttonStyle(.plain)
+                metricSeparator
+                calorieMetric("步数消耗", "+\(summary.stepCalories.formatted())", color: AppTheme.olive)
+                metricSeparator
+                calorieMetric("已摄入", summary.intakeCalories.formatted(), color: summary.isOverBudget ? AppTheme.danger : AppTheme.ink)
             }
         }
-        .padding(20).background(Color(red: 0.929, green: 0.961, blue: 0.937))
+        .padding(.top, 8).padding(.bottom, 22)
     }
 
-    private var dividerLine: some View {
-        Rectangle()
-            .fill(HealthTheme.line)
-            .frame(width: 1, height: 28)
-    }
-
-    @ViewBuilder private func calorieMetricCell(
-        label: String,
-        value: String,
-        accent: Color,
-        action: (() -> Void)? = nil
-    ) -> some View {
-        let metric = VStack(spacing: 3) {
-            Text(value)
-                .font(.system(size: 16, weight: .semibold, design: .monospaced))
-                .monospacedDigit()
-                .foregroundColor(accent)
-            Text(label).font(.caption).foregroundColor(HealthTheme.ink2)
-        }.frame(maxWidth: .infinity)
-        if let action {
-            Button(action: action) { metric }.buttonStyle(.plain)
+    @ViewBuilder private var metricSeparator: some View {
+        if typeSize.isAccessibilitySize {
+            SectionRule()
         } else {
-            metric
+            AppTheme.line.frame(width: 1, height: 28)
         }
     }
 
-    // MARK: - Meals Card
-
-    private var mealsCard: some View {
-        let meals = store.selectedDayMeals
-
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text(store.isViewingToday ? "今日饮食" : "当日饮食")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundColor(HealthTheme.ink)
-                if !meals.isEmpty {
-                    Text("\(meals.count) 餐")
-                        .font(.system(size: 11.5, weight: .medium))
-                        .foregroundColor(HealthTheme.ink3)
+    private func calorieMetric(_ label: String, _ value: String, color: Color = AppTheme.ink) -> some View {
+        let number = Text(value)
+            .font(.system(.headline, design: .rounded)).monospacedDigit()
+            .foregroundStyle(color)
+        let caption = Text(label).font(.footnote).foregroundStyle(AppTheme.ink2)
+        return Group {
+            if typeSize.isAccessibilitySize {
+                HStack {
+                    caption
+                    Spacer()
+                    number
                 }
-                Spacer()
-            }
-
-            if meals.isEmpty {
-                VStack(spacing: 6) {
-                    Text("还没有记录饮食")
-                        .font(.system(size: 13.5, weight: .medium))
-                        .foregroundColor(HealthTheme.ink2)
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 18)
             } else {
-                VStack(spacing: 0) {
-                    ForEach(Array(meals.enumerated()), id: \.element.id) { index, meal in
-                        MealRowView(store: store, meal: meal) {
-                            selectedMeal = meal
-                        } onRetry: {
-                            store.retryMealAnalysis(mealId: meal.id)
-                        }
-                        if index < meals.count - 1 {
-                            Divider()
-                                .overlay(HealthTheme.line)
-                                .padding(.leading, 58)
-                        }
+                VStack(spacing: 4) {
+                    number
+                    caption
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: 44)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+
+    // MARK: - Meals
+
+    private var mealsList: some View {
+        let meals = store.selectedDayMeals
+        return VStack(alignment: .leading, spacing: 0) {
+            SectionHeading(title: store.isViewingToday ? "今日饮食" : "当日饮食",
+                           detail: meals.isEmpty ? nil : "\(meals.count) 餐")
+                .padding(.bottom, 4)
+            if meals.isEmpty {
+                Text("还没有记录饮食")
+                    .font(.subheadline).foregroundStyle(AppTheme.ink2)
+                    .frame(maxWidth: .infinity).padding(.vertical, 18)
+            } else {
+                ForEach(meals) { meal in
+                    MealRowView(store: store, meal: meal) {
+                        selectedMeal = meal
+                    } onRetry: {
+                        store.retryMealAnalysis(mealId: meal.id)
+                    }
+                    if meal.id != meals.last?.id {
+                        SectionRule().padding(.leading, 56)
                     }
                 }
             }
@@ -380,34 +336,34 @@ struct HealthView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("体重趋势")
                         .font(.system(size: 14, weight: .semibold))
-                        .foregroundColor(HealthTheme.ink)
+                        .foregroundColor(AppTheme.ink)
                     if let point = activePoint {
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
                             Text(String(format: "%.1f", point.weightKg))
                                 .font(.system(size: 24, weight: .bold, design: .rounded))
                                 .monospacedDigit()
-                                .foregroundColor(HealthTheme.ink)
+                                .foregroundColor(AppTheme.ink)
                             Text("kg")
                                 .font(.system(size: 12.5, weight: .medium))
-                                .foregroundColor(HealthTheme.ink3)
+                                .foregroundColor(AppTheme.ink3)
                             if scrubbedWeight != nil {
                                 Text(HealthDate.shortAxisLabel(forDayKey: point.dateKey))
                                     .font(.system(size: 11.5, weight: .medium))
-                                    .foregroundColor(HealthTheme.accent)
+                                    .foregroundColor(AppTheme.accent)
                             } else if let delta = stats.deltaKg {
                                 Text(deltaString(delta))
                                     .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
-                                    .foregroundColor(delta <= 0 ? HealthTheme.olive : HealthTheme.gold)
+                                    .foregroundColor(delta <= 0 ? AppTheme.olive : AppTheme.gold)
                                     .padding(.horizontal, 7)
                                     .padding(.vertical, 2)
-                                    .background((delta <= 0 ? HealthTheme.accentSoft : HealthTheme.goldSoft))
+                                    .background((delta <= 0 ? AppTheme.accentSoft : AppTheme.goldSoft))
                                     .clipShape(Capsule())
                             }
                         }
                     } else {
                         Text("暂无记录")
                             .font(.system(size: 12.5))
-                            .foregroundColor(HealthTheme.ink3)
+                            .foregroundColor(AppTheme.ink3)
                     }
                 }
 
@@ -418,10 +374,10 @@ struct HealthView: View {
                         showWeightHistory = true
                     }
                     .font(.system(size: 12, weight: .medium))
-                    .foregroundColor(HealthTheme.ink2)
+                    .foregroundColor(AppTheme.ink2)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 5)
-                    .background(HealthTheme.panelSubtle)
+                    .background(AppTheme.panelSubtle)
                     .clipShape(Capsule())
                 }
             }
@@ -434,10 +390,10 @@ struct HealthView: View {
                     } label: {
                         Text(range.rawValue)
                             .font(.system(size: 11.5, weight: store.weightRange == range ? .semibold : .medium))
-                            .foregroundColor(store.weightRange == range ? HealthTheme.ink : HealthTheme.ink3)
+                            .foregroundColor(store.weightRange == range ? AppTheme.ink : AppTheme.ink3)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 5)
-                            .background(store.weightRange == range ? HealthTheme.panel : Color.clear)
+                            .background(store.weightRange == range ? AppTheme.panel : Color.clear)
                             .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
                             .shadow(color: store.weightRange == range ? .black.opacity(0.05) : .clear, radius: 2, y: 1)
                     }
@@ -445,13 +401,13 @@ struct HealthView: View {
                 }
             }
             .padding(2)
-            .background(HealthTheme.panelSubtle)
+            .background(AppTheme.panelSubtle)
             .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
 
             if stats.entries.isEmpty {
                 Text("每天记一次体重，这里会自动绘制变化曲线")
                     .font(.system(size: 12))
-                    .foregroundColor(HealthTheme.ink3)
+                    .foregroundColor(AppTheme.ink3)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 28)
             } else {
@@ -492,7 +448,7 @@ struct HealthView: View {
                     .interpolationMethod(.catmullRom)
                     .foregroundStyle(
                         LinearGradient(
-                            colors: [HealthTheme.accent.opacity(0.18), HealthTheme.accent.opacity(0.01)],
+                            colors: [AppTheme.accent.opacity(0.18), AppTheme.accent.opacity(0.01)],
                             startPoint: .top,
                             endPoint: .bottom
                         )
@@ -504,7 +460,7 @@ struct HealthView: View {
                     )
                     .interpolationMethod(.catmullRom)
                     .lineStyle(StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
-                    .foregroundStyle(HealthTheme.accent)
+                    .foregroundStyle(AppTheme.accent)
                 }
 
                 PointMark(
@@ -512,25 +468,25 @@ struct HealthView: View {
                     y: .value("体重", item.entry.weightKg)
                 )
                 .symbolSize(scrubbedWeight?.dateKey == item.entry.dateKey ? 56 : (points.count <= 14 ? 26 : 14))
-                .foregroundStyle(HealthTheme.accent)
+                .foregroundStyle(AppTheme.accent)
             }
 
             if let active = scrubbedWeight, let activeDate = HealthDate.date(fromDayKey: active.dateKey) {
                 RuleMark(x: .value("选中", activeDate))
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
-                    .foregroundStyle(HealthTheme.ink3.opacity(0.5))
+                    .foregroundStyle(AppTheme.ink3.opacity(0.5))
             }
         }
         .chartYScale(domain: lower...upper)
         .chartYAxis {
             AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { value in
                 AxisGridLine(stroke: StrokeStyle(lineWidth: 0.6))
-                    .foregroundStyle(HealthTheme.line)
+                    .foregroundStyle(AppTheme.line)
                 AxisValueLabel {
                     if let v = value.as(Double.self) {
                         Text(String(format: "%.1f", v))
                             .font(.system(size: 10, design: .monospaced))
-                            .foregroundColor(HealthTheme.ink3)
+                            .foregroundColor(AppTheme.ink3)
                     }
                 }
             }
@@ -539,7 +495,7 @@ struct HealthView: View {
             AxisMarks(values: .automatic(desiredCount: 4)) { value in
                 AxisValueLabel(format: .dateTime.month(.defaultDigits).day(.defaultDigits))
                     .font(.system(size: 10))
-                    .foregroundStyle(HealthTheme.ink3)
+                    .foregroundStyle(AppTheme.ink3)
             }
         }
         .chartOverlay { proxy in
@@ -571,10 +527,10 @@ struct HealthView: View {
         VStack(spacing: 2) {
             Text(value)
                 .font(.system(size: 13.5, weight: .semibold, design: .monospaced))
-                .foregroundColor(HealthTheme.ink)
+                .foregroundColor(AppTheme.ink)
             Text(label)
                 .font(.system(size: 10.5))
-                .foregroundColor(HealthTheme.ink3)
+                .foregroundColor(AppTheme.ink3)
         }
         .frame(maxWidth: .infinity)
     }
@@ -597,19 +553,19 @@ struct HealthView: View {
             HStack(alignment: .firstTextBaseline) {
                 Text("近 7 日热量")
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundColor(HealthTheme.ink)
+                    .foregroundColor(AppTheme.ink)
                 Spacer()
                 if !recorded.isEmpty {
                     Text("日均 \(avgIntake) kcal · \(withinDays)/\(recorded.count) 达标")
                         .font(.system(size: 11.5, design: .monospaced))
-                        .foregroundColor(HealthTheme.ink3)
+                        .foregroundColor(AppTheme.ink3)
                 }
             }
 
             Chart {
                 RuleMark(y: .value("基础上限", limit))
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
-                    .foregroundStyle(HealthTheme.ink3.opacity(0.45))
+                    .foregroundStyle(AppTheme.ink3.opacity(0.45))
 
                 ForEach(points) { point in
                     BarMark(
@@ -619,20 +575,20 @@ struct HealthView: View {
                     .cornerRadius(5)
                     .foregroundStyle(
                         point.intake == 0
-                            ? HealthTheme.line
-                            : (point.withinBudget ? HealthTheme.accent : HealthTheme.danger.opacity(0.85))
+                            ? AppTheme.line
+                            : (point.withinBudget ? AppTheme.accent : AppTheme.danger.opacity(0.85))
                     )
                 }
             }
             .chartYAxis {
                 AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { value in
                     AxisGridLine(stroke: StrokeStyle(lineWidth: 0.6))
-                        .foregroundStyle(HealthTheme.line)
+                        .foregroundStyle(AppTheme.line)
                     AxisValueLabel {
                         if let v = value.as(Int.self) {
                             Text("\(v)")
                                 .font(.system(size: 10, design: .monospaced))
-                                .foregroundColor(HealthTheme.ink3)
+                                .foregroundColor(AppTheme.ink3)
                         }
                     }
                 }
@@ -641,7 +597,7 @@ struct HealthView: View {
                 AxisMarks { _ in
                     AxisValueLabel()
                         .font(.system(size: 10.5))
-                        .foregroundStyle(HealthTheme.ink3)
+                        .foregroundStyle(AppTheme.ink3)
                 }
             }
             .frame(height: 126)
@@ -665,72 +621,28 @@ private struct MealRowView: View {
         return f
     }()
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
-        Button(action: onTap) {
-            HStack(spacing: 12) {
-                thumbnailView
-
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(spacing: 6) {
-                        Text(meal.title)
-                            .font(.system(size: 14, weight: .medium))
-                            .foregroundColor(HealthTheme.ink)
-                            .lineLimit(1)
-                        Text((meal.slot.map { $0 + " · " } ?? "") + Self.timeFormatter.string(from: meal.createdAt))
-                            .font(.system(size: 11, design: .monospaced))
-                            .foregroundColor(HealthTheme.ink3)
+        HStack(spacing: 8) {
+            Button(action: onTap) {
+                HStack(spacing: 12) {
+                    thumbnailView
+                    VStack(alignment: .leading, spacing: 5) {
+                        titleLine
+                        detailLine
                     }
-
-                    switch meal.status {
-                    case .analyzing:
-                        HStack(spacing: 6) {
-                            ProgressView()
-                                .scaleEffect(0.65)
-                            Text(store.activeFallbacks[meal.id] == nil ? "AI 正在估算热量…" : "备用模型正在估算热量…")
-                                .font(.system(size: 11.5))
-                                .foregroundColor(HealthTheme.ink3)
-                        }
-                    case .failed:
-                        HStack(spacing: 6) {
-                            Text(meal.errorMessage ?? "识别失败")
-                                .font(.system(size: 11.5))
-                                .foregroundColor(HealthTheme.danger)
-                                .lineLimit(1)
-                            Button("重试", action: onRetry)
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundColor(HealthTheme.accent)
-                        }
-                    case .ready:
-                        if !meal.aiNote.isEmpty {
-                            Text(meal.aiNote)
-                                .font(.system(size: 11.5))
-                                .foregroundColor(HealthTheme.ink3)
-                                .lineLimit(1)
-                        } else if !meal.userDescription.isEmpty {
-                            Text(meal.userDescription)
-                                .font(.system(size: 11.5))
-                                .foregroundColor(HealthTheme.ink3)
-                                .lineLimit(1)
-                        }
-                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-
-                Spacer(minLength: 6)
-
-                if meal.status == .ready {
-                    VStack(alignment: .trailing, spacing: 1) {
-                        Text("\(meal.calories)")
-                            .font(.system(size: 16, weight: .semibold, design: .monospaced))
-                            .monospacedDigit()
-                            .foregroundColor(HealthTheme.ink)
-                        Text("kcal")
-                            .font(.system(size: 10))
-                            .foregroundColor(HealthTheme.ink3)
-                    }
+                .padding(.vertical, 12)
+                .contentShape(Rectangle())
+            }
+            if meal.status == .failed {
+                Button(action: onRetry) {
+                    Text("重试").font(.footnote.weight(.semibold)).foregroundStyle(AppTheme.accent)
+                        .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
                 }
             }
-            .padding(.vertical, 10)
-            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .task(id: meal.photoFilename) {
@@ -738,26 +650,71 @@ private struct MealRowView: View {
         }
     }
 
-    private var thumbnailView: some View {
-        Group {
-            if let thumbnail {
-                Image(uiImage: thumbnail)
-                    .resizable()
-                    .scaledToFill()
-            } else {
-                ZStack {
-                    HealthTheme.panelSubtle
-                    Image(systemName: meal.photoFilename == nil ? "fork.knife" : "photo")
-                        .font(.system(size: 16))
-                        .foregroundColor(HealthTheme.ink3)
+    private var titleLine: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 4))
+        return layout {
+            Text(meal.title).font(.callout.weight(.medium)).foregroundStyle(AppTheme.ink)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if meal.status == .ready {
+                HStack(alignment: .lastTextBaseline, spacing: 4) {
+                    Text("\(meal.calories)")
+                        .font(.system(.headline, design: .rounded)).monospacedDigit()
+                        .foregroundStyle(AppTheme.ink)
+                    Text("kcal").font(.caption).foregroundStyle(AppTheme.ink2)
+                }.layoutPriority(1)
+            }
+        }
+    }
+
+    private var detailLine: some View {
+        let layout = typeSize >= .xxLarge
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(spacing: 8))
+        return layout {
+            Text((meal.slot.map { $0 + " " } ?? "") + Self.timeFormatter.string(from: meal.createdAt))
+                .monospacedDigit().layoutPriority(1)
+            switch meal.status {
+            case .analyzing:
+                ProgressView().controlSize(.small)
+                Text(store.activeFallbacks[meal.id] == nil ? "AI 正在估算热量…" : "备用模型正在估算热量…")
+            case .failed:
+                Text(meal.errorMessage ?? "识别失败").foregroundStyle(AppTheme.danger).lineLimit(2)
+            case .ready:
+                let note = meal.aiNote.isEmpty ? meal.userDescription : meal.aiNote
+                if !note.isEmpty {
+                    Text(note).lineLimit(typeSize >= .xxLarge ? 2 : 1)
                 }
             }
         }
-        .frame(width: 46, height: 46)
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .stroke(HealthTheme.line, lineWidth: 1)
-        )
+        .font(.footnote).foregroundStyle(AppTheme.ink2)
+    }
+
+    private var placeholder: (symbol: String, color: Color) {
+        if meal.photoFilename != nil { return ("photo", AppTheme.muted) }
+        switch meal.slot {
+        case "早餐": return ("sunrise.fill", AppTheme.amber)
+        case "午餐": return ("sun.max.fill", AppTheme.moss)
+        case "晚餐": return ("moon.stars.fill", AppTheme.accent)
+        default: return ("fork.knife", AppTheme.moss)
+        }
+    }
+
+    private var thumbnailView: some View {
+        Group {
+            if let thumbnail {
+                Image(uiImage: thumbnail).resizable().scaledToFill()
+            } else {
+                let icon = placeholder
+                ZStack {
+                    icon.color.opacity(0.09)
+                    Image(systemName: icon.symbol).font(.title3).foregroundStyle(icon.color)
+                }
+            }
+        }
+        .frame(width: 44, height: 44)
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .accessibilityHidden(true)
     }
 }

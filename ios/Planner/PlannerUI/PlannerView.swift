@@ -48,7 +48,7 @@ struct PlannerHomeView: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             if store.hasLoadedFromDisk, let error = store.bannerError {
                 HStack {
-                    Text(error).font(.footnote).foregroundStyle(HealthTheme.danger)
+                    Text(error).font(.footnote).foregroundStyle(AppTheme.danger)
                     Button("重试") { Task { await store.retrySave() } }
                 }
                 .padding(10).background(.background)
@@ -64,7 +64,7 @@ struct PlannerHomeView: View {
                 }
                 .font(.subheadline).foregroundStyle(.white)
                 .padding(.horizontal, 18).padding(.vertical, 12)
-                .background(HealthTheme.accent, in: Capsule())
+                .background(AppTheme.accent, in: Capsule())
                 .allowsHitTesting(store.undoCompletionID != nil)
                 .padding(.bottom, 74)
                 .transition(.opacity)
@@ -148,7 +148,7 @@ private struct PlannerMenu: View {
     private func row(_ title: String, _ symbol: String, _ route: PlannerRoute, _ detail: String = "") -> some View {
         Button { open(route) } label: {
             HStack(spacing: 12) {
-                Image(systemName: symbol).foregroundStyle(HealthTheme.accent).frame(width: 22)
+                Image(systemName: symbol).foregroundStyle(AppTheme.accent).frame(width: 22)
                 Text(title)
                 Spacer()
                 Text(detail).font(.caption).foregroundStyle(.secondary)
@@ -278,8 +278,8 @@ struct PlannerCheckCircle: View {
         Button(action: action) {
             ZStack {
                 Circle()
-                    .strokeBorder(done ? HealthTheme.accent : HealthTheme.ink3.opacity(0.55), lineWidth: 1.6)
-                    .background(Circle().fill(done ? HealthTheme.accent : Color.clear))
+                    .strokeBorder(done ? AppTheme.moss : AppTheme.ink3.opacity(0.78), lineWidth: 1.35)
+                    .background(Circle().fill(done ? AppTheme.moss : Color.clear))
                     .frame(width: 20, height: 20)
                 if done {
                     Image(systemName: "checkmark")
@@ -287,7 +287,7 @@ struct PlannerCheckCircle: View {
                         .foregroundColor(.white)
                 }
             }
-            .frame(width: 32, height: 40)
+            .frame(width: 44, height: 44)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -296,7 +296,7 @@ struct PlannerCheckCircle: View {
 }
 
 extension View {
-    func plannerRow(inset: CGFloat = 20) -> some View {
+    func plannerRow(inset: CGFloat = AppTheme.inset) -> some View {
         listRowInsets(EdgeInsets(top: 0, leading: inset, bottom: 0, trailing: inset))
             .listRowSeparator(.hidden)
     }
@@ -310,34 +310,37 @@ extension View {
 }
 
 struct PlannerTaskRow: View {
+    // Center the 20 pt check on the same axis as the goal bullets.
+    static let inset = AppTheme.inset - 12
     let item: PlannerData.TaskItem
     var muted = false
     let check: (() -> Void)?
     let edit: () -> Void
 
     var body: some View {
-        HStack(alignment: .top, spacing: 5) {
+        HStack(alignment: .top, spacing: 0) {
             if let check {
                 PlannerCheckCircle(done: item.done, action: check)
                     .accessibilityHint(item.text)
             }
             Button(action: edit) {
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                HStack(alignment: .firstTextBaseline, spacing: 0) {
                     if check == nil {
                         Text("•").bold().fixedSize()
-                            .foregroundStyle(item.done ? HealthTheme.ink3 : HealthTheme.olive)
-                            .frame(width: 10)
+                            .foregroundStyle(item.done ? AppTheme.ink3 : AppTheme.moss)
+                            .frame(width: 44)
                             .accessibilityHidden(true)
                     }
                     Text(item.text)
-                        .foregroundStyle(item.done || muted ? HealthTheme.ink2 : HealthTheme.ink)
-                        .strikethrough(item.done)
+                        .foregroundStyle(item.done || muted ? AppTheme.muted : AppTheme.ink)
+                        .strikethrough(item.done && check == nil, color: AppTheme.ink3)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                .font(.body)
-                .padding(.vertical, check == nil ? 11 : 8)
-                .frame(maxWidth: .infinity, minHeight: check == nil ? 44 : 40, alignment: .leading)
+                .font(.callout)
+                .padding(.vertical, 8)
+                .padding(.trailing, 12)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -346,24 +349,59 @@ struct PlannerTaskRow: View {
     }
 }
 
-struct TimeSegments: View {
-    let fraction: Double
-    var count = 7
+struct PlanHeading: View {
+    let title: String
+    var detail: String? = nil
+    var elapsed: ElapsedTime? = nil
 
     var body: some View {
-        HStack(spacing: 4) {
-            ForEach(0..<count, id: \.self) { index in
-                GeometryReader { proxy in
-                    let fill = min(1, max(0, fraction * Double(count) - Double(index)))
-                    Capsule().fill(HealthTheme.goldSoft)
+        let heading = SectionHeading(title: title, detail: detail)
+        if let elapsed {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    heading.fixedSize()
+                    Spacer(minLength: 0)
+                    elapsed.fixedSize()
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    heading
+                    elapsed
+                }
+                .padding(.vertical, 6)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        } else {
+            heading.frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+extension Array where Element == PlannerData.TaskItem {
+    var completionLabel: String? {
+        isEmpty ? nil : "\(filter(\.done).count)/\(count)"
+    }
+}
+
+struct ElapsedTime: View {
+    let time: (fraction: Double, percent: Int)
+    var period = "本周"
+    var segments = 7
+
+    var body: some View {
+        HStack(spacing: 9) {
+            HStack(spacing: 3) {
+                ForEach(0..<segments, id: \.self) { index in
+                    let fill = min(1, max(0, time.fraction * Double(segments) - Double(index)))
+                    Capsule().fill(AppTheme.amber.opacity(0.22))
+                        .frame(width: 7, height: 4)
                         .overlay(alignment: .leading) {
-                            Capsule().fill(Color(red: 0.81, green: 0.58, blue: 0.24))
-                                .frame(width: proxy.size.width * fill)
+                            Capsule().fill(AppTheme.amber).frame(width: 7 * fill)
                         }
                 }
             }
+            .accessibilityHidden(true)
+            Text("\(period)已过 \(time.percent)%")
+                .font(.caption).monospacedDigit().foregroundStyle(AppTheme.ink2)
         }
-        .frame(height: 5)
-        .accessibilityHidden(true)
     }
 }

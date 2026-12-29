@@ -121,12 +121,10 @@ private enum WidgetDataTests {
         let cached = try String(contentsOf: shared.appendingPathComponent(PlannerWidgetStore.filename), encoding: .utf8)
         check(!cached.contains("todosLong") && !cached.contains("private note"), "projection omits unrelated tasks and notes")
 
-        let backup = try await files.makeExport(json)
-        defer { try? FileManager.default.removeItem(at: backup.deletingLastPathComponent()) }
-        let imported = try await files.readBackup(backup)
-        check(imported == json && counter.value == 1, "merely selecting an import does not publish it")
         let replacement = "{\"goals\":[],\"weeks\":{},\"days\":{},\"todosWeek\":{},\"todosLong\":[]}"
         try await files.write(replacement)
+        let backup = try Data(contentsOf: app.appendingPathComponent("planner-v1.backup.json"))
+        check(backup == originalBytes, "publishing replacement data preserves the prior file")
         check(try PlannerWidgetStore.read(from: shared) == .empty, "import/deletion clears stale widget goals")
         check(counter.value == 2, "replacement requests a reload")
 
